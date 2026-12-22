@@ -226,8 +226,8 @@ test('source package is deterministic and includes only the chosen profile, tuni
     'bank.json',
     'module.toml',
     'package.toml',
-    'src/autoeq.h',
-    'src/dsp/autoeq.s',
+    'src/autodigieq.h',
+    'src/dsp/autodigieq.s',
     'src/dsp/profiles_gen.inc',
     'src/module.c',
     'src/preset_names.h',
@@ -238,11 +238,12 @@ test('source package is deterministic and includes only the chosen profile, tuni
   assert.equal(bank[1].source, EQ.resultURL(example));
   assert.deepEqual(bank[1].tuning, knobs);
   assert.equal(bank[1].preampDb, p.preamp);
-  assert.match(files.get('src/module.c').toString(), /#define AUTOEQ_DEFAULT 1/);
+  assert.match(files.get('src/module.c').toString(), /#define AUTODIGIEQ_DEFAULT 1/);
   assert.match(files.get('module.toml').toString(), /^name = "AutoDigiEQ"$/m);
-  assert.match(files.get('module.toml').toString(), /^id = "tak\/autoeq"$/m);
-  assert.match(files.get('package.toml').toString(), /^id = "tak\/autoeq"$/m);
-  assert.match(files.get('src/module.c').toString(), /"AutoDigiEQ", "AEQ"/);
+  assert.match(files.get('module.toml').toString(), /^id = "autodigieq"$/m);
+  assert.match(files.get('module.toml').toString(), /^id = "tak\/autodigieq"$/m);
+  assert.match(files.get('package.toml').toString(), /^id = "tak\/autodigieq"$/m);
+  assert.match(files.get('src/module.c').toString(), /"AutoDigiEQ", "ADQ"/);
   assert.match(files.get('README.md').toString(), /cartasiane\.github\.io\/AutoDigiEQ\//);
   const table = files.get('src/dsp/profiles_gen.inc').toString();
   assert.equal(table, Pack.table(p));
@@ -269,7 +270,7 @@ test('SDK engines are incomplete until the model is chosen and only data and che
     assert.equal(await Device.valid(base), false);
     const data = await Device.build(key, p);
     const h = Device.header(data);
-    assert.equal(h.name, 'tak/autoeq');
+    assert.equal(h.name, 'tak/autodigieq');
     assert.equal(h.version, 0x202);
     assert.ok(Buffer.from(data).includes(Buffer.from('AutoDigiEQ\0')));
     assert.equal(h.runtime >>> 8, Number(key.slice(4)));

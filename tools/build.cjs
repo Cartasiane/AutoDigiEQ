@@ -2,10 +2,10 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.join(__dirname, '..');
-const dir = path.join(root, 'modules/fx/tak/autoeq');
+const dir = path.join(root, 'modules/fx/tak/autodigieq');
 const read = (p) => fs.readFileSync(p, 'utf8');
 const files = {};
-for (const p of ['src/module.c', 'src/autoeq.h', 'src/dsp/autoeq.s', 'module.toml', 'README.md'])
+for (const p of ['src/module.c', 'src/autodigieq.h', 'src/dsp/autodigieq.s', 'module.toml', 'README.md'])
   files[p] = read(path.join(dir, p));
 for (const p of ['LICENSE', 'NOTICE', 'NOTICE.digikit']) files[p] = read(path.join(root, p));
 const version = files['module.toml'].match(/^version = "([^"]+)"/m)[1];

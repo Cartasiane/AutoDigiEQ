@@ -2,7 +2,7 @@
 # Import and compile with the Workbench library and a local copy of its WebAssembly tools.
 set -euo pipefail
 : "${SDK:?Set SDK to an absolute Digikit checkout path}"
-: "${AEQ_WASM:?Set AEQ_WASM to a directory with patchkit.wasm and gcc-wasm/}"
+: "${ADQ_WASM:?Set ADQ_WASM to a directory with patchkit.wasm and gcc-wasm/}"
 here="$(cd "$(dirname "$0")" && pwd)"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -20,6 +20,6 @@ CONFIG
 : "${1:?Supply a headset .dkmod package}"
 for file in "$@"; do
   echo "Testing $(basename "$file")"
-  export AEQ_FILE="$(cd "$(dirname "$file")" && pwd)/$(basename "$file")"
+  export ADQ_FILE="$(cd "$(dirname "$file")" && pwd)/$(basename "$file")"
   (cd "$SDK" && mise exec -- pnpm exec vitest run --config "$tmp/config.mts" --disableConsoleIntercept)
 done

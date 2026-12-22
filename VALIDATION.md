@@ -1,27 +1,29 @@
 # AutoDigiEQ 0.2.2 validation
 
-**Experimental.** This page records what was tested for the [headphone picker](https://cartasiane.github.io/AutoDigiEQ/) and the `tak/autoeq` master effect. Results are specific to the versions, patches, test signals and profiles below.
+**Experimental.** This page records what was tested for the [headphone picker](https://cartasiane.github.io/AutoDigiEQ/) and the `tak/autodigieq` master effect. Results are specific to the versions, patches, test signals and profiles below.
 
-## Rename and upgrade checks
+## Package and device names
 
-0.2.2 changes the project name and effect title to AutoDigiEQ. The runtime ID `tak/autoeq`, effect ID `autoeq`, settings key `mode-v2` and tab `AEQ` remain unchanged. Both browser engines produced the same 40 modules as the SDK compilers. For each build the filter table, preset label and display pixels matched version 0.2.1 exactly. The DSP instructions are unchanged.
+AutoDigiEQ 0.2.2 uses a new module ID (`tak/autodigieq`), effect ID (`autodigieq`) and settings key (`headset-default`). Fresh browser installations write `modules/fx/autodigieq.dkm`. The Digitone II emulator showed **AUTODIGIEQ** in the Modules list and the settings header, **AutoDigiEQ** on the effect page and **ADQ** on its three-character tab. The selected default survived a restart.
 
-Eight simulated upgrades from 0.2.1 covered two device models, two runtime families and two card paths. Each kept the existing file path and startup selection, offered the previous file and passed readback. The [stock Digikit 0.20.3](https://github.com/ElekLabs/digikit/blob/9c33cc93492d88b2f04f631b97a154506078e78a/sdk/decl/version.toml#L14) header and dependency checks accepted all 20 builds targeting that runtime family. Fresh in-memory installations with the published port and FX service files passed on both models.
+Eight simulated tuning changes covered two instrument models, two runtime families and two card paths. Each updated an active AutoDigiEQ module in place, offered a backup, preserved startup selections and passed readback. Earlier prototypes with other IDs remain separate.
 
-## Physical Digitone II · previous release
+Both browser engines produced the same 40 modules as the SDK compilers. The filter tables, preset labels and display pixels matched the corresponding 0.2.1 results in all 40 cases. The [stock Digikit 0.20.3](https://github.com/ElekLabs/digikit/blob/9c33cc93492d88b2f04f631b97a154506078e78a/sdk/decl/version.toml#L14) header and dependency checks accepted all 20 builds for that runtime family. Fresh in-memory installations with the published port and FX service files passed on both models.
 
-The physical measurements below were taken with AutoEQ 0.2.1. AutoDigiEQ 0.2.2 has only been tested in software.
+## Physical Digitone II · earlier prototype
 
-Digitone II OS 1.12 with Digikit 0.17.3, an existing FX service and an existing port file. The browser connected with Web MIDI and SysEx, read the existing AutoEQ module, offered a matching backup, replaced it in place, verified the card contents, loaded the new module and checked the running FX row. After testing, the prior module bytes and active module list were restored and verified. The installer did not write firmware, boot selections or kits.
+The physical measurements below are from a 0.2.1 prototype. Testing of AutoDigiEQ 0.2.2 has been software-only.
 
-For the audio comparison the instrument generated quiet MIDI notes on a scratch project. The recording input was the stereo USB MAIN return at 48 kHz. No computer audio output or microphone was used. Each test compared a baseline recording, a recording with AutoEQ loaded and a repeat baseline after unloading it. An independent calculation applied the compiled cascade and preamp to the baseline spectrum. The error below is the largest absolute difference between measured and predicted **overall RMS level change per note**, across both channels.
+Digitone II OS 1.12 with Digikit 0.17.3, an existing FX service and an existing port file. The browser connected with Web MIDI and SysEx, read the existing module, offered a matching backup, replaced it in place, verified the card contents, loaded the new module and checked the running FX row. After testing, the prior module bytes and active module list were restored and verified. The installer did not write firmware, boot selections or kits.
+
+For the audio comparison the instrument generated quiet MIDI notes on a scratch project. The recording input was the stereo USB MAIN return at 48 kHz. No computer audio output or microphone was used. Each test compared a baseline recording, a recording with the correction loaded and a repeat baseline after unloading it. An independent calculation applied the compiled cascade and preamp to the baseline spectrum. The error below is the largest absolute difference between measured and predicted **overall RMS level change per note**, across both channels.
 
 | Neumann NDH 30 · oratory1990 | Notes | Fundamental range | Largest level error | Largest repeat baseline change |
 | --- | ---: | ---: | ---: | ---: |
 | Published correction | 8 | 65.6 Hz–1.76 kHz | <0.025 dB | <0.024 dB |
 | Bass +3 dB, mids −1 dB, treble +2 dB, correction 85% | 14 | 32.6 Hz–12.54 kHz | <0.034 dB | <0.034 dB |
 
-No capture overflows or AutoEQ faults were reported. The two channels carried the same test signal. These level checks do not establish continuous frequency response, stereo separation, acoustic performance of the headphones, analog output quality or behavior at high levels. The alternate target optimizer was added after the hardware runs and was checked separately in software.
+No capture overflows or module faults were reported. The two channels carried the same test signal. These level checks do not establish continuous frequency response, stereo separation, acoustic performance of the headphones, analog output quality or behavior at high levels. The alternate target optimizer was added after the hardware runs and was checked separately in software.
 
 ## Software checks
 
@@ -52,7 +54,7 @@ node --test checks/*.test.cjs
 node checks/catalog.cjs
 ```
 
-The catalog test needs network access. For the optional fresh-card test, set `AEQ_PROVIDERS` to a local directory with `dn2/` and `dt2/` subdirectories each containing the matching port and FX service files from Digikit 0.20. The test checks the hashes pinned in [transfer.js](docs/transfer.js).
+The catalog test needs network access. For the optional fresh-card test, set `ADQ_PROVIDERS` to a local directory with `dn2/` and `dt2/` subdirectories each containing the matching port and FX service files from Digikit 0.20. The test checks the hashes pinned in [transfer.js](docs/transfer.js).
 
 Install Playwright with Chromium and WebKit in your development environment. Set `CHROMIUM` and `WEBKIT` only if using alternate executable paths. Browser audio is routed to a disconnected node during the UI test. Signal checks use an offline context.
 
@@ -67,17 +69,17 @@ Keep test downloads and private data outside this repository. Run `node tools/bu
 
 ### Compiler and browser equivalence
 
-Use a built [Digikit 0.17.3 checkout](https://github.com/ElekLabs/digikit/tree/108eab88a6ebadfbbe83468d265c1e5674af74b8) with the [SDK development prerequisites](https://github.com/ElekLabs/digikit/blob/108eab88a6ebadfbbe83468d265c1e5674af74b8/docs/DEVELOPMENT.md), Clang, Patchkit, mise and the pnpm workspace. The Workbench test uses this checkout’s library with [Digikit’s public WebAssembly compiler](https://eleklabs.github.io/digikit/gcc-wasm/toolchain.json) for 0.20. Set `AEQ_WASM` to a directory with `patchkit.wasm` and `gcc-wasm/`. [The recorded checksums](checks/wasm.sha256) identify the compiler inputs used here. Published assets can change.
+Use a built [Digikit 0.17.3 checkout](https://github.com/ElekLabs/digikit/tree/108eab88a6ebadfbbe83468d265c1e5674af74b8) with the [SDK development prerequisites](https://github.com/ElekLabs/digikit/blob/108eab88a6ebadfbbe83468d265c1e5674af74b8/docs/DEVELOPMENT.md), Clang, Patchkit, mise and the pnpm workspace. The Workbench test uses this checkout’s library with [Digikit’s public WebAssembly compiler](https://eleklabs.github.io/digikit/gcc-wasm/toolchain.json) for 0.20. Set `ADQ_WASM` to a directory with `patchkit.wasm` and `gcc-wasm/`. [The recorded checksums](checks/wasm.sha256) identify the compiler inputs used here. Published assets can change.
 
 ```sh
 export SDK=/absolute/path/to/digikit
-export AEQ_WASM=/absolute/path/to/compiler-assets
+export ADQ_WASM=/absolute/path/to/compiler-assets
 checksums="$PWD/checks/wasm.sha256"
-(cd "$AEQ_WASM" && shasum -a 256 -c "$checksums")
+(cd "$ADQ_WASM" && shasum -a 256 -c "$checksums")
 node tools/engines.cjs prepare "$out"
 set -- "$out"/probe*.dkmod "$out"/web/chromium-*.dkmod
 checks/import.sh "$out/17" "$@"
-AEQ_BUILD_OUT="$out/20" checks/workbench.sh "$@"
+ADQ_BUILD_OUT="$out/20" checks/workbench.sh "$@"
 node tools/engines.cjs check "$out"
 node checks/compare-browser.cjs "$out/web" "$out"
 checks/audio.sh "$out/web/chromium-ndh30-oratory.dkmod" "$out/web/chromium-tuned.dkmod" "$out/web/chromium-target.dkmod"
@@ -89,21 +91,21 @@ To reproduce the browser MIDI bundle and source map, make esbuild 0.28.2 availab
 
 ### Emulator
 
-Configure the Digitone II 1.12 daemon in the SDK with your own firmware. Set `AEQ_SERVICES` to a directory containing compatible `dn2-1.12.dkport` and `fx.dks`. Each run uses a temporary card.
+Configure the Digitone II 1.12 daemon in the SDK with your own firmware. Set `ADQ_SERVICES` to a directory containing compatible `dn2-1.12.dkport` and `fx.dks`. Each run uses a temporary card.
 
 ```sh
-export AEQ_SERVICES=/absolute/path/to/services
-export AEQ_DKM="$out/17/chromium-ndh30-oratory-dn2.dkm"
-AEQ_CHECK=panel AEQ_ARTIFACTS="$out/panel" checks/panel.sh
-AEQ_CHECK=master AEQ_ARTIFACTS="$out/master" checks/panel.sh
-AEQ_DKM="$out/17/probe0-dn2.dkm" AEQ_PROFILE="$out/probe0.json" \
-  AEQ_CHECK=transfer AEQ_ARTIFACTS="$out/transfer" checks/panel.sh
+export ADQ_SERVICES=/absolute/path/to/services
+export ADQ_DKM="$out/17/chromium-ndh30-oratory-dn2.dkm"
+ADQ_CHECK=panel ADQ_ARTIFACTS="$out/panel" checks/panel.sh
+ADQ_CHECK=master ADQ_ARTIFACTS="$out/master" checks/panel.sh
+ADQ_DKM="$out/17/probe0-dn2.dkm" ADQ_PROFILE="$out/probe0.json" \
+  ADQ_CHECK=transfer ADQ_ARTIFACTS="$out/transfer" checks/panel.sh
 ```
 
 ## Before a stable release
 
-- [ ] Repeat USB installation, activation, reboot and rollback on a physical Digitakt II and on both instruments with the 0.20 runtime.
-- [ ] Check physical panel behavior with new and saved kits, including an update from a multi-preset version.
+- [ ] Test USB installation, activation, reboot and rollback with this release on physical Digitone II and Digitakt II units, including the 0.20 runtime.
+- [ ] Check physical panel behavior with new and saved kits, including a change of headset.
 - [ ] Exercise alternate targets, independent stereo signals, analog outputs, bypass transitions, high levels and limiter behavior under controlled monitoring conditions.
 - [ ] Run longer sessions with other master effects and check for clicks, dropouts, clipping and faults.
 

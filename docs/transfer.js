@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The picker drives Digikit's Web MIDI session. It never edits the boot list,
-// firmware or kit settings and only replaces a verified tak/autoeq module.
+// firmware or kit settings and only replaces a verified tak/autodigieq module.
 const Transfer = ((dk, device) => {
   'use strict';
-  const target = 'modules/fx/tak-autoeq.dkm';
+  const target = 'modules/fx/autodigieq.dkm';
   const family = {
     dn2: {
       name: 'Digitone II',
@@ -222,9 +222,9 @@ const Transfer = ((dk, device) => {
     let previous;
     for (const f of files.filter((x) => x.path.startsWith('modules/') && /\.dkm$/i.test(x.path))) {
       const h = device.header(await session.header(f.path));
-      const owned = h?.name === 'tak/autoeq' && h.role === 0;
+      const owned = h?.name === 'tak/autodigieq' && h.role === 0;
       check(
-        owned || !(f.path.toLowerCase() === target || /\/(?:tak-)?autoeq(?:-[a-z0-9]+)?\.dkm$/i.test(f.path)),
+        owned || !(f.path.toLowerCase() === target || /\/(?:tak-)?autodigieq(?:-[a-z0-9]+)?\.dkm$/i.test(f.path)),
         'An unrelated or unreadable file occupies an AutoDigiEQ path. Move it before installing.',
       );
       if (!owned) continue;
@@ -245,7 +245,7 @@ const Transfer = ((dk, device) => {
       await verify(session, f.path, f.hash);
       previous = { bytes: data, version: dk.fmtVersion(h.version), path: f.path };
     }
-    const active = (await session.modules()).find((m) => m.name === 'tak/autoeq');
+    const active = (await session.modules()).find((m) => m.name === 'tak/autodigieq');
     check(
       !active || previous,
       'A live AutoDigiEQ instance has no matching file on the card. Check the module list first.',
@@ -272,7 +272,7 @@ const Transfer = ((dk, device) => {
   async function recheck(session, plan) {
     const info = await session.info();
     const id = identify(info, plan.device);
-    const live = (await session.modules()).find((m) => m.name === 'tak/autoeq');
+    const live = (await session.modules()).find((m) => m.name === 'tak/autodigieq');
     check(
       Boolean(live) === plan.active && live?.version === plan.activeVersion,
       'The active AutoDigiEQ module changed since review. Reconnect and review again.',
@@ -314,7 +314,7 @@ const Transfer = ((dk, device) => {
       'The connected instrument changed. Reconnect to review it.',
     );
     await checkCopy(session, plan.path, plan.bytes);
-    const active = (await session.modules()).find((m) => m.name === 'tak/autoeq');
+    const active = (await session.modules()).find((m) => m.name === 'tak/autodigieq');
     check(dk.hasCap(info, active ? 'RELOAD' : 'LIVE'), 'Use the instrument’s Modules menu to activate AutoDigiEQ.');
     const result = active ? await session.reloadAndWait(plan.path) : await session.loadAndWait(plan.path);
     check(
@@ -327,7 +327,7 @@ const Transfer = ((dk, device) => {
         result.result +
         '). Check available FX slots and the Modules menu.',
     );
-    const live = (await session.modules()).find((m) => m.name === 'tak/autoeq');
+    const live = (await session.modules()).find((m) => m.name === 'tak/autodigieq');
     check(
       live &&
         live.version === device.header(plan.bytes).version &&

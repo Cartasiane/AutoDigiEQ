@@ -170,9 +170,9 @@ async function cardDialog(page, capture) {
     const { rig, file } = mockCard(Device, Transfer, Digikit);
     const card = await rig('dn2', 17);
     window.card = card;
-    const legacy = 'modules/autoeq-dn2.dkm';
-    window.prevFile = await file({ name: 'tak/autoeq', version: 0x100 });
-    card.files.set(legacy, window.prevFile);
+    const existing = 'modules/fx/autodigieq.dkm';
+    window.prevFile = await file({ name: 'tak/autodigieq', version: 0x100 });
+    card.files.set(existing, window.prevFile);
     const ports = () =>
       new Map(
         ['Elektron Digitone II', 'Elektron Digitakt II'].map((name, id) => [id, { name, state: 'connected', id }]),
@@ -222,8 +222,8 @@ async function cardDialog(page, capture) {
   await page.evaluate(() => window.continueWrite());
   await page.waitForSelector('#activate:visible');
   assert.match(await page.innerText('#usbTitle'), /verified/);
-  assert.equal(await page.innerText('#moduleEntry'), 'AUTOEQ-DN2');
-  assert.deepEqual(await page.evaluate(() => card.writes), ['modules/autoeq-dn2.dkm']);
+  assert.equal(await page.innerText('#moduleEntry'), 'AUTODIGIEQ');
+  assert.deepEqual(await page.evaluate(() => card.writes), ['modules/fx/autodigieq.dkm']);
   assert.deepEqual(await page.evaluate(() => card.jobs), []);
   assert.ok(
     await page.evaluate(async () =>
@@ -296,6 +296,7 @@ async function usbDialog(page, capture) {
 async function targetCurves(page, tag, url, capture) {
   await page.waitForSelector('#target:enabled');
   assert.equal(await page.locator('#target option').count(), 21);
+  assert.equal(await page.locator('#target option').first().textContent(), 'Published correction');
   await page.selectOption('#target', 'optimum-hifi');
   await page.waitForSelector('#install:enabled');
   const response = await page.locator('#curve path').last().getAttribute('d');

@@ -174,11 +174,11 @@ $('viewTarget').onclick = () => {
 };
 function targetOptions() {
   const select = $('target');
-  select.replaceChildren(new Option('Published AutoEq correction', ''));
+  select.replaceChildren(new Option('Published correction', ''));
   for (const name of [
-    'Recommended by AutoEq',
+    'Recommended for this measurement',
     'Compatible with this measurement',
-    'More AutoEq references',
+    'More reference curves',
     'Reference',
     'Other rigs and headphone types',
   ]) {
@@ -205,7 +205,7 @@ async function prepareTargets(p, token, link) {
       $('loading').textContent = 'The linked target could not load. Retry or choose the published correction.';
       $('target').replaceChildren(
         new Option('Choose target…', 'unavailable'),
-        new Option('Published AutoEq correction', ''),
+        new Option('Published correction', ''),
       );
       $('target').disabled = false;
     } else targetInfo('Additional targets are offline. The published correction is ready.');
@@ -244,7 +244,7 @@ async function changeTarget(id, values, updateURL = true) {
         p,
         measurement,
         reference,
-        choices.find((x) => x.group === 'Recommended by AutoEq'),
+        choices.find((x) => x.group === 'Recommended for this measurement'),
       );
       basis = { ...p, ...result };
       const hint = item.mismatch
@@ -367,7 +367,7 @@ async function select(p, navigate = true) {
   $('model').textContent = p.name;
   $('variant').textContent = p.variant;
   $('screen').textContent = p.label.join('\n');
-  $('source').textContent = 'AutoEq · ' + p.variant;
+  $('source').textContent = 'Measurement · ' + p.variant;
   $('source').href = EQ.resultURL(p);
   $('loading').hidden = false;
   $('loading').textContent = 'Loading correction…';
@@ -509,7 +509,7 @@ $('search').oninput = () => {
   limit = 15;
   filter();
   if (!full && $('search').value.trim().length > 1) {
-    $('emptyHint').textContent = 'Looking in the full AutoEq catalog…';
+    $('emptyHint').textContent = 'Looking in the full catalog…';
     searchTimer = setTimeout(expand, 250);
   }
 };
@@ -624,7 +624,7 @@ for (const b of themes)
     } catch {}
   };
 try {
-  theme(localStorage.getItem('autodigieq-color') ?? localStorage.getItem('autoeq-color'));
+  theme(localStorage.getItem('autodigieq-color'));
 } catch {
   theme('pink');
 }

@@ -132,7 +132,7 @@
               <div id="targetField" hidden>
                 <label for="target">Target curve</label>
                 <select id="target" aria-describedby="targetNote">
-                  <option value="">Published AutoEq correction</option>
+                  <option value="">Published correction</option>
                 </select>
               </div>
               <p id="targetNote" class="caption" role="status" hidden></p>
@@ -240,8 +240,8 @@
             <button id="next" hidden>How to install →</button>
             <input readonly hidden id="url" aria-label="Preset link" />
             <p class="source">
-              Based on <a id="source" target="_blank" rel="noopener">AutoEq</a>. Your link includes the target and
-              tuning. Files are built locally for your headset.
+              <a id="source" target="_blank" rel="noopener">Measurement source</a>. Your link includes the target
+              and tuning. Files are built locally for your headset.
             </p>
           </div>
         </article>
@@ -249,14 +249,13 @@
       <section class="setup panel">
         <h2 class="legend">On the instrument</h2>
         <p>
-          Lower the volume. Open <b>FUNC + FX</b>, then move down to <b>AEQ</b>. Turn <b>A</b> right for your
+          Lower the volume. Open <b>FUNC + FX</b>, then move down to <b>ADQ</b>. Turn <b>A</b> right for your
           headset or left for <b>Flat</b>. Change headphones by installing a new correction.
         </p>
         <p>
-          For full names, open <b>Settings → Digikit → Modules</b>, highlight <b>TAK-AUTOEQ</b> and press
+          For full names, open <b>Settings → Digikit → Modules</b>, highlight <b>AUTODIGIEQ</b> and press
           <b>Right → Settings</b>. Highlight a name with the arrows, then press <b>Yes</b>. The starred choice
-          becomes the default for new kits after restart. Earlier installs may show <b>AUTOEQ</b> or
-          <b>AUTOEQ-DN2</b>.
+          becomes the default for new kits after restart. Use only one headphone EQ at a time.
         </p>
         <p>
           Start with PRE at 0, AMT and MIX at 127, and LIM on. The correction affects the master output, including
@@ -305,10 +304,10 @@
         </li>
         <li>
           Lower the volume, then choose <b>Load now</b>. To keep AutoDigiEQ after restarting, go to
-          <b>Settings → Digikit → Modules</b>, select <b>TAK-AUTOEQ</b> and apply.
+          <b>Settings → Digikit → Modules</b>, select <b>AUTODIGIEQ</b> and apply.
         </li>
         <li>
-          On <b>FUNC + FX → AEQ</b>, look for <b id="guideName"></b> above PROF. Check saved kits after replacing
+          On <b>FUNC + FX → ADQ</b>, look for <b id="guideName"></b> above PROF. Check saved kits after replacing
           an older preset.
         </li>
       </ol>
@@ -316,8 +315,8 @@
         <summary>Install a downloaded file</summary>
         <p>
           Keep <b id="file"></b> intact. In desktop Digikit Workbench, use
-          <b>Transfer → Modules → Import .dkm / .dkmod</b>. Choose <b>tak/autoeq</b> under Effects, then Install
-          and Load. Use a compiler matching your runtime.
+          <b>Transfer → Modules → Import .dkm / .dkmod</b>. Choose <b>tak/autodigieq</b> under Effects, then
+          Install and Load. Use a compiler matching your runtime.
         </p>
       </details>
     </dialog>
@@ -345,8 +344,8 @@
       </div>
       <progress id="usbProgress" max="1" value="0" aria-label="USB installation progress" hidden></progress>
       <p id="activateHelp" hidden>
-        To keep it active after a restart, select <b id="moduleEntry">TAK-AUTOEQ</b> in
-        <b>Settings → Digikit → Modules</b> and apply. Check the name on <b>FUNC + FX → AEQ</b>.
+        To keep it active after a restart, select <b id="moduleEntry">AUTODIGIEQ</b> in
+        <b>Settings → Digikit → Modules</b> and apply. Check the name on <b>FUNC + FX → ADQ</b>.
       </p>
       <div class="usbActions">
         <button class="button primary" id="connect">Connect</button>

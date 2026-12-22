@@ -13,10 +13,10 @@ import { encoder, waitClock } from '@digi/test-support';
 import { expect, test } from 'vitest';
 
 test('DN2 standalone AutoDigiEQ boots, displays the selected default and follows encoder A', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aeq-card-'));
-  const out = process.env.AEQ_ARTIFACTS!;
-  const services = process.env.AEQ_SERVICES!;
-  const preset = { name: 'modules/fx/tak-autoeq.dkm', file: process.env.AEQ_DKM! };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'adq-card-'));
+  const out = process.env.ADQ_ARTIFACTS!;
+  const services = process.env.ADQ_SERVICES!;
+  const preset = { name: 'modules/fx/autodigieq.dkm', file: process.env.ADQ_DKM! };
   let rt;
   try {
     const card = await buildCard('dn2', {
@@ -32,7 +32,7 @@ test('DN2 standalone AutoDigiEQ boots, displays the selected default and follows
       lifecycle: 'fresh',
       fresh: true,
       image: { kind: 'daemon', patchSet: 'sample-tracks' },
-      dsp: process.env.AEQ_LINK ? 'link' : 'sharc',
+      dsp: process.env.ADQ_LINK ? 'link' : 'sharc',
       safety: { policy: 'off' },
       cards: { cardImage: async () => card },
     }).runtime();
@@ -41,7 +41,7 @@ test('DN2 standalone AutoDigiEQ boots, displays the selected default and follows
     const kit = pageKit(rt, fxProfile('dn2'));
     const check = async () => {
       const modules = await dk.modules();
-      expect(modules.map((m) => m.name)).toEqual(['tak/autoeq']);
+      expect(modules.map((m) => m.name)).toEqual(['tak/autodigieq']);
       expect(modules[0].faults).toBeFalsy();
       expect(modules[0].guard_off).toBeFalsy();
       expect(modules[0].effects[0].running).toBeTruthy();
@@ -55,8 +55,8 @@ test('DN2 standalone AutoDigiEQ boots, displays the selected default and follows
     await capture('initial');
     const initial = await kit.raw(0);
     console.log('Initial PROF', initial);
-    expect(Math.round(initial / 32512)).toBe(Number(process.env.AEQ_DEFAULT || 1));
-    if (!process.env.AEQ_MENU_ONLY)
+    expect(Math.round(initial / 32512)).toBe(Number(process.env.ADQ_DEFAULT || 1));
+    if (!process.env.ADQ_MENU_ONLY)
       for (const [slot, raw] of [0, 127].entries()) {
         // Use single turns. Large acceleration bursts can jump over an entire preset.
         let current = await kit.raw(0);
@@ -89,7 +89,7 @@ test('DN2 standalone AutoDigiEQ boots, displays the selected default and follows
     await keys('highlight', 'DOWN');
     await keys('save', 'YES');
     await keys('saved', 'YES');
-    const preference = 'tak/autoeq/mode-v2';
+    const preference = 'tak/autodigieq/headset-default';
     expect(settingsValue(await readSettingsRecord(dk), preference)).toEqual(new Uint8Array([0]));
     expect(await kit.raw(0)).toBe(live);
     await check();
@@ -107,7 +107,7 @@ test('DN2 standalone AutoDigiEQ boots, displays the selected default and follows
     await pollEmulated(
       session,
       () => next.modules(),
-      (modules) => modules.some((m) => m.name === 'tak/autoeq' && m.effects[0]?.running),
+      (modules) => modules.some((m) => m.name === 'tak/autodigieq' && m.effects[0]?.running),
       { emulatedMs: 30000, intervalMs: 500, retry: true, message: 'AutoDigiEQ loaded on restart' },
     );
     expect(settingsValue(await readSettingsRecord(next), preference)).toEqual(new Uint8Array([0]));

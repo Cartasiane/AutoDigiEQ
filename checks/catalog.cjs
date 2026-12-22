@@ -49,7 +49,7 @@ async function main() {
     assert.ok(T.measurementURL(p).endsWith('.csv'));
     Pack.names(p);
     const choices = T.choices(targets, p);
-    if (choices.some((q) => q.group === 'Recommended by AutoEq')) recommended++;
+    if (choices.some((q) => q.group === 'Recommended for this measurement')) recommended++;
   }
   console.log(
     'Catalog verified',
@@ -71,7 +71,7 @@ async function main() {
     const csv = await get(T.measurementURL(p), true);
     const measurement = csv ? T.csv(csv) : null;
     if (!csv) console.log('Relative fit', p.id);
-    const recommended = T.choices(targets, p).find((t) => t.group === 'Recommended by AutoEq');
+    const recommended = T.choices(targets, p).find((t) => t.group === 'Recommended for this measurement');
     const result = await Pack.build(template, Tune.apply(source));
     assert.ok(result.size > 50000);
     for (const item of T.choices(targets, p)) {

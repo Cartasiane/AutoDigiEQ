@@ -12,8 +12,8 @@ const profile = Tune.apply({
   label: ['TEST'],
   ...EQ.parse('Preamp: -4 dB\nFilter 1: ON PK Fc 800 Hz Gain 3 dB Q 1'),
 });
-const path = 'modules/fx/tak-autoeq.dkm';
-const oldPath = 'modules/autoeq-dn2.dkm';
+const path = 'modules/fx/autodigieq.dkm';
+const oldPath = 'modules/autodigieq-dn2.dkm';
 const { info, file, rig } = require('./card-fixture.cjs')(Device, Transfer, DK);
 test('pair only unique connected MIDI inputs and outputs for the same instrument', () => {
   const map = (names) => new Map(names.map((name, i) => [i, { id: i, name, state: 'connected' }]));
@@ -65,9 +65,9 @@ for (const port of ['dn2', 'dt2'])
       ]);
     });
   }
-test('legacy path is updated in place and the pre-update bytes stay available to download', async () => {
+test('an alternate card path is updated in place and the pre-update bytes stay available to download', async () => {
   const r = await rig();
-  const backup = await file({ name: 'tak/autoeq', version: 0x100 });
+  const backup = await file({ name: 'tak/autodigieq', version: 0x100 });
   r.files.set(oldPath, backup);
   const plan = await Transfer.review(r, 'dn2', profile);
   assert.equal(plan.previous.version, '0.1.0');
@@ -77,16 +77,17 @@ test('legacy path is updated in place and the pre-update bytes stay available to
   assert.deepEqual(plan.previous.bytes, backup);
   assert.equal(r.files.has(path), false);
 });
-test('an active 0.2.1 module upgrades in place without changing boot selections', async () => {
+test('changing the tuning on an active module leaves boot selections in place', async () => {
   for (const port of ['dn2', 'dt2'])
     for (const minor of [17, 20])
-      for (const where of [path, 'modules/autoeq-' + port + '.dkm']) {
+      for (const where of [path, 'modules/autodigieq-' + port + '.dkm']) {
         const r = await rig(port, minor);
-        const old = await file({ name: 'tak/autoeq', version: 0x201, runtime: minor << 8 });
+        const old = await Device.build(port + '-' + minor, { ...profile, preamp: -12 });
         r.files.set(where, old);
         await r.loadAndWait(where);
         const plan = await Transfer.review(r, port, profile);
-        assert.equal(plan.previous.version, '0.2.1');
+        assert.equal(plan.previous.version, plan.version);
+        assert.equal(plan.same, false);
         assert.equal(plan.active, true);
         assert.equal(plan.path, where);
         assert.deepEqual(plan.previous.bytes, old);
@@ -125,11 +126,11 @@ test('decline unsafe, incompatible and unverified devices before writing', async
 test('protect foreign, duplicate, newer, corrupt and ambiguous AutoDigiEQ files', async () => {
   for (const edit of ['foreign', 'duplicate', 'newer', 'corrupt', 'missing', 'incompatible', 'invalidPort']) {
     const r = await rig();
-    const old = await file({ name: 'tak/autoeq', version: 0x100 });
+    const old = await file({ name: 'tak/autodigieq', version: 0x100 });
     r.files.set(oldPath, old);
     if (edit === 'foreign') r.files.set(path, await file({ name: 'other/effect' }));
     if (edit === 'duplicate') r.files.set(path, old);
-    if (edit === 'newer') r.files.set(oldPath, await file({ name: 'tak/autoeq', version: 0x300 }));
+    if (edit === 'newer') r.files.set(oldPath, await file({ name: 'tak/autodigieq', version: 0x300 }));
     if (edit === 'corrupt') old[190] ^= 3;
     if (edit === 'missing') r.files.delete('services/fx.dks');
     if (edit === 'incompatible') r.files.get('services/fx.dks')[62] ^= 1;
@@ -144,7 +145,7 @@ test('reject a device swap, stale review or concurrent transfer', async () => {
     const plan = await Transfer.review(r, 'dn2', profile);
     if (cause === 'device') r.live.image_id = 'other';
     if (cause === 'files') r.files.set(path, new Uint8Array(300));
-    if (cause === 'active') r.modules = async () => [{ name: 'tak/autoeq', version: 0x100 }];
+    if (cause === 'active') r.modules = async () => [{ name: 'tak/autodigieq', version: 0x100 }];
     if (cause === 'busy') r.live.upload_open = true;
     await assert.rejects(() => Transfer.install(r, plan));
     assert.deepEqual(r.writes, []);
@@ -191,13 +192,13 @@ test('official system files are fetched only after confirmation and must match p
   assert.equal(fake.mock.callCount(), 1);
   assert.deepEqual(r.writes, []);
 });
-if (process.env.AEQ_PROVIDERS)
+if (process.env.ADQ_PROVIDERS)
   test('complete a fresh 0.20 install from official local test assets', async (t) => {
     const fs = require('node:fs'),
       join = require('node:path').join;
     t.mock.method(globalThis, 'fetch', async (url) => {
       const [, rel] = url.split('https://eleklabs.github.io/digikit/modules/');
-      return new Response(fs.readFileSync(join(process.env.AEQ_PROVIDERS, rel)));
+      return new Response(fs.readFileSync(join(process.env.ADQ_PROVIDERS, rel)));
     });
     for (const port of ['dn2', 'dt2']) {
       const r = await rig(port, 20);

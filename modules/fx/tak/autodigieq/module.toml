@@ -1,5 +1,5 @@
 [module]
-id = "tak/autoeq"
+id = "tak/autodigieq"
 version = "0.2.2"
 name = "AutoDigiEQ"
 category = "fx"
@@ -17,7 +17,7 @@ conflicts = []
 "dn2-1.12" = "experimental"
 
 [[fx]]
-id = "autoeq"
+id = "autodigieq"
 
 [uses.dt2]
 "machines.param_rows" = 0
@@ -36,12 +36,12 @@ id = "autoeq"
 "fx.send_rows" = 0
 
 [[object]]
-path = "build/autoeq-cf.dko.json"
+path = "build/autodigieq-cf.dko.json"
 sources = ["src/module.c"]
 place = "cf.expansion"
 
 [[object]]
-path = "build/autoeq-dsp.dko.json"
-sources = ["src/dsp/autoeq.s"]
+path = "build/autodigieq-dsp.dko.json"
+sources = ["src/dsp/autodigieq.s"]
 place = "dsp.l2"
 devices = ["dt2", "dn2"]

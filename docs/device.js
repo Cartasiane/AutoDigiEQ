@@ -39,7 +39,7 @@ const Device = ((engines, pack) => {
     const h = header(bytes);
     requireValid(
       h?.role === 0 &&
-        h.name === 'tak/autoeq' &&
+        h.name === 'tak/autodigieq' &&
         h.size === bytes.length &&
         h.runtime >>> 8 === Number(key.split('-')[1]),
     );

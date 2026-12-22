@@ -7,7 +7,7 @@
 
 static uint8_t stored;
 static int read_result, write_result, unavailable, count, last, knob, start, writes, notice;
-static dk_ui_action_fn *actions[AUTOEQ_PROFILES];
+static dk_ui_action_fn *actions[AUTODIGIEQ_PROFILES];
 static void *context;
 static int handles[6];
 #define HANDLE(type, n) ((type *)&handles[n])
@@ -21,12 +21,12 @@ int32_t dk_settings_open(dk_module_ctx *ctx, dk_settings **out) {
     return unavailable == 2 ? DK_E_MISSING : DK_OK;
 }
 int32_t dk_settings_get(dk_settings *s, const char *k, void *v, uint32_t cap) {
-    assert(s == HANDLE(dk_settings, 1) && !strcmp(k, "mode-v2") && cap == 1);
+    assert(s == HANDLE(dk_settings, 1) && !strcmp(k, "headset-default") && cap == 1);
     if (read_result == 1) *(uint8_t *)v = stored;
     return read_result;
 }
 int32_t dk_settings_put(dk_settings *s, const char *k, const void *v, uint32_t n) {
-    assert(s == HANDLE(dk_settings, 1) && !strcmp(k, "mode-v2") && n == 1);
+    assert(s == HANDLE(dk_settings, 1) && !strcmp(k, "headset-default") && n == 1);
     writes++;
     if (write_result == DK_OK) {
         stored = *(const uint8_t *)v;
@@ -43,7 +43,7 @@ void dk_ui_menu_add_text(dk_ui_menu *m, const char *text) {
     assert(strlen(text) < DK_UI_ROW);
 }
 void dk_ui_menu_add_action(dk_ui_menu *m, const char *text, dk_ui_action_fn *fn, void *arg, int32_t i) {
-    assert(i == count++ && i < AUTOEQ_PROFILES && arg == m);
+    assert(i == count++ && i < AUTODIGIEQ_PROFILES && arg == m);
     assert(strlen(text) < DK_UI_ROW && strlen(text) > 0);
     if (text[0] == '*') { assert(last == -1); last = i; }
     actions[i] = fn;
@@ -55,7 +55,7 @@ void dk_ui_menu_refresh(dk_ui_menu *m) {
     dk_module.menu(NULL, m);
 }
 dk_fx *dk_fx_add(dk_module_ctx *ctx, uint32_t id, const char *name, const char *tab) {
-    assert(!strcmp(name, "AutoDigiEQ") && !strcmp(tab, "AEQ"));
+    assert(!strcmp(name, "AutoDigiEQ") && !strcmp(tab, "ADQ"));
     return HANDLE(dk_fx, 2);
 }
 void dk_fx_set_routes(dk_fx *fx, uint32_t allowed, uint32_t def) {
@@ -63,7 +63,7 @@ void dk_fx_set_routes(dk_fx *fx, uint32_t allowed, uint32_t def) {
 }
 void dk_fx_set_mix(dk_fx *fx, uint32_t def) { assert(def == 127); }
 dk_page *dk_fx_add_page(dk_fx *fx, const char *name, const char *tab) {
-    assert(!strcmp(name, "AutoDigiEQ") && !strcmp(tab, "AEQ"));
+    assert(!strcmp(name, "AutoDigiEQ") && !strcmp(tab, "ADQ"));
     return HANDLE(dk_page, 3);
 }
 dk_param *dk_fx_page_add_param(dk_page *p, const char *name, const char *abbr, uint32_t kind,
@@ -75,7 +75,7 @@ dk_param *dk_fx_page_add_param(dk_page *p, const char *name, const char *abbr, u
     return HANDLE(dk_param, 4);
 }
 void dk_fx_param_set_glyph(dk_param *p, const dk_glyph *g) {
-    assert(knob == 1 && g->w <= 26 && g->h <= 17 && g->frame_count == AUTOEQ_PROFILES);
+    assert(knob == 1 && g->w <= 26 && g->h <= 17 && g->frame_count == AUTODIGIEQ_PROFILES);
     for (int raw = 0; raw <= 32512; raw++)
         assert(dk_glyph_frame_at(g, raw, 0, 32512) == (unsigned)(raw + 16256) / 32512);
 }

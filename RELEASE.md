@@ -1,14 +1,14 @@
-**[Open AutoDigiEQ and choose your headphones](https://cartasiane.github.io/AutoDigiEQ/)**
+**[Choose your headphones and install AutoDigiEQ](https://cartasiane.github.io/AutoDigiEQ/)**
 
-AutoEQ for Digikit is now **AutoDigiEQ**. The new name appears in the picker, downloads and instrument FX page. The EQ processing and preset settings are unchanged.
+AutoDigiEQ adds headphone correction to the master output of your Digitone II or Digitakt II running [Digikit](https://github.com/ElekLabs/digikit). Pick a model from 8,850 profiles, try a target curve, adjust bass, mids, treble and correction strength, then compare with a local audio file. The picker sets the preamp for you.
 
-- **Existing users** can continue using 0.2.1 or install 0.2.2 over it. Save your work and use the offered backup. The installer updates the existing file in place. Keep one copy of `tak/autoeq`.
-- **On the instrument**, open **FUNC + FX → AEQ**. The page title is **AutoDigiEQ**. The Modules list shows **TAK-AUTOEQ** or the filename from an earlier install.
-- **Saved links** work by moving everything from the `#` onward to the [new address](https://cartasiane.github.io/AutoDigiEQ/). [Try the Neumann NDH 30](https://cartasiane.github.io/AutoDigiEQ/#ndh30-oratory).
+Install directly over USB in desktop Chrome or Edge, or download a personalized `.dkmod`. [Try the Neumann NDH 30](https://cartasiane.github.io/AutoDigiEQ/#ndh30-oratory).
 
-Experimental for **Digitone II 1.12** and **Digitakt II 1.17** with Digikit. Install directly from desktop Chrome or Edge on Digikit 0.17.1–0.17.x with matching system files or 0.20.x. Lower the volume before activating the master effect.
+- **Supported setups** include Digitone II 1.12 and Digitakt II 1.17 with Digikit 0.20.x or 0.17.1–0.17.x. The 0.17 builds need the matching port and FX service already on the card.
+- **Before loading**, lower the volume and disable any earlier headphone EQ. AutoDigiEQ installs separately as `tak/autodigieq`.
+- **On the instrument**, open **FUNC + FX → ADQ**. Turn **A** right for your headphones or left for Flat. For full preset names, open **Settings → Digikit → Modules → AUTODIGIEQ → Right → Settings**.
 
-Both browser builds and the instrument emulator were checked for this release. The physical Digitone II audio tests were run on 0.2.1.
+This is an experimental prerelease. We tested this build in Chromium, WebKit and the Digitone II emulator. Physical audio measurements are from an earlier prototype.
 
 [Installation and controls](https://github.com/Cartasiane/AutoDigiEQ/tree/v0.2.2#install) · [Test results](https://github.com/Cartasiane/AutoDigiEQ/blob/v0.2.2/VALIDATION.md) · [Report an issue](https://github.com/Cartasiane/AutoDigiEQ/issues/new/choose)
 

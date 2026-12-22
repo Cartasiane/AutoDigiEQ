@@ -16,8 +16,8 @@ import { expect, test } from 'vitest';
 // bypass recording. This reference is independent of the SHARC implementation.
 function expectedMaster(dry: Float32Array) {
   const require = createRequire(import.meta.url);
-  const engines = require(path.join(process.env.AEQ_ROOT!, 'docs/engines.js'));
-  const file = fs.readFileSync(process.env.AEQ_DKM!);
+  const engines = require(path.join(process.env.ADQ_ROOT!, 'docs/engines.js'));
+  const file = fs.readFileSync(process.env.ADQ_DKM!);
   const key = 'dn2-' + (file.readUInt32BE(48) >>> 8);
   const offset = engines[key].offsets.filters;
   const words = Array.from({ length: 66 }, (_, i) => file.readFloatLE(offset + i * 4));
@@ -73,10 +73,10 @@ function compare(tag: string, ref: Float64Array | Float32Array, measured: Float3
 }
 
 test('Digitone II master audio with headset correction, Flat and MIX bypass', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aeq-card-'));
-  const out = process.env.AEQ_ARTIFACTS!;
-  const services = process.env.AEQ_SERVICES!;
-  const preset = { name: 'modules/fx/tak-autoeq.dkm', file: process.env.AEQ_DKM! };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'adq-card-'));
+  const out = process.env.ADQ_ARTIFACTS!;
+  const services = process.env.ADQ_SERVICES!;
+  const preset = { name: 'modules/fx/autodigieq.dkm', file: process.env.ADQ_DKM! };
   let rt;
   try {
     const card = await buildCard('dn2', {
@@ -101,7 +101,7 @@ test('Digitone II master audio with headset correction, Flat and MIX bypass', as
     const kit = pageKit(rt, fxProfile('dn2'));
     const check = async () => {
       const modules = await dk.modules();
-      expect(modules.map((m) => m.name)).toEqual(['tak/autoeq']);
+      expect(modules.map((m) => m.name)).toEqual(['tak/autodigieq']);
       expect(modules[0].faults).toBeFalsy();
       expect(modules[0].guard_off).toBeFalsy();
       expect(modules[0].effects[0].running).toBeTruthy();

@@ -20,5 +20,5 @@ CONFIG
 for file in "$@"; do
   lib="$(mktemp -d "$tmp/import.XXXXXX")"
   "$SDK/dist/patchkit/patchkit" --root "$lib" dkmod import "$(cd "$(dirname "$file")" && pwd)/$(basename "$file")" --dir "$lib"
-  (cd "$SDK" && AEQ_SOURCE="$lib/autoeq" mise exec -- pnpm exec vitest run --config "$tmp/config.mts" --disableConsoleIntercept)
+  (cd "$SDK" && ADQ_SOURCE="$lib/autodigieq" mise exec -- pnpm exec vitest run --config "$tmp/config.mts" --disableConsoleIntercept)
 done

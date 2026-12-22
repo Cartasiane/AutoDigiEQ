@@ -13,9 +13,9 @@ import { expectRuntimeBoot } from '@digi/regression/runtime-boot.ts';
 import { expect, test } from 'vitest';
 
 test('DN2 browser session installs, verifies and loads on a disposable Digikit card', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aeq-card-'));
-  const services = process.env.AEQ_SERVICES!;
-  const preset = { name: 'modules/fx/tak-autoeq.dkm', file: process.env.AEQ_DKM! };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'adq-card-'));
+  const services = process.env.ADQ_SERVICES!;
+  const preset = { name: 'modules/fx/autodigieq.dkm', file: process.env.ADQ_DKM! };
   let rt;
   try {
     const card = await buildCard('dn2', {
@@ -30,7 +30,7 @@ test('DN2 browser session installs, verifies and loads on a disposable Digikit c
       lifecycle: 'fresh',
       fresh: true,
       image: { kind: 'daemon', patchSet: 'sample-tracks' },
-      dsp: process.env.AEQ_LINK ? 'link' : 'sharc',
+      dsp: process.env.ADQ_LINK ? 'link' : 'sharc',
       safety: { policy: 'off' },
       cards: { cardImage: async () => card },
     }).runtime();
@@ -38,7 +38,7 @@ test('DN2 browser session installs, verifies and loads on a disposable Digikit c
 
     const { session } = rt;
     const require = createRequire(import.meta.url);
-    const base = path.join(process.env.AEQ_ROOT!, 'docs');
+    const base = path.join(process.env.ADQ_ROOT!, 'docs');
     const Transfer = require(path.join(base, 'transfer.js'));
     const wire = new EmuUsbTransport((method, params) => session.client.call(method, params));
     const name = 'Elektron Digitone II';
@@ -59,7 +59,7 @@ test('DN2 browser session installs, verifies and loads on a disposable Digikit c
       throw Error('Unexpected disconnect');
     });
     const s = connection.session;
-    const profile = JSON.parse(readFileSync(process.env.AEQ_PROFILE!, 'utf8'));
+    const profile = JSON.parse(readFileSync(process.env.ADQ_PROFILE!, 'utf8'));
     try {
       const previous = await s.modules();
       expect(previous).toHaveLength(0);
@@ -84,7 +84,7 @@ test('DN2 browser session installs, verifies and loads on a disposable Digikit c
       );
       await Transfer.load(s, plan);
       const loaded = await s.modules();
-      expect(loaded.map((m: any) => m.name)).toEqual(['tak/autoeq']);
+      expect(loaded.map((m: any) => m.name)).toEqual(['tak/autodigieq']);
       expect(loaded[0].faults).toBeFalsy();
       expect(loaded[0].effects[0].running).toBe(1);
       await session.expectNoFault('USB AutoDigiEQ');

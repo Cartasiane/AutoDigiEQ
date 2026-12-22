@@ -3,21 +3,21 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 : "${SDK:?Set SDK to an absolute Digikit checkout path}"
-: "${AEQ_SERVICES:?Set AEQ_SERVICES to the directory containing the port and FX service}"
-: "${AEQ_DKM:?Set AEQ_DKM to the absolute package path}"
-: "${AEQ_ARTIFACTS:?Set AEQ_ARTIFACTS to a fresh output directory}"
-mkdir -p "$AEQ_ARTIFACTS"
+: "${ADQ_SERVICES:?Set ADQ_SERVICES to the directory containing the port and FX service}"
+: "${ADQ_DKM:?Set ADQ_DKM to the absolute package path}"
+: "${ADQ_ARTIFACTS:?Set ADQ_ARTIFACTS to a fresh output directory}"
+mkdir -p "$ADQ_ARTIFACTS"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-export AEQ_ROOT="$(cd "$here/.." && pwd)"
+export ADQ_ROOT="$(cd "$here/.." && pwd)"
 cd "$SDK"
 mkdir "$tmp/node_modules"
 ln -s "$SDK/node_modules/vitest" "$tmp/node_modules/vitest"
-if [[ "${AEQ_CHECK:-panel}" == transfer ]]; then
-  : "${AEQ_PROFILE:?Set AEQ_PROFILE to the matching profile JSON}"
+if [[ "${ADQ_CHECK:-panel}" == transfer ]]; then
+  : "${ADQ_PROFILE:?Set ADQ_PROFILE to the matching profile JSON}"
 fi
-case "${AEQ_CHECK:-panel}" in
-  panel|master|transfer) cp "$here/${AEQ_CHECK:-panel}.test.ts" "$tmp/panel.test.ts" ;;
+case "${ADQ_CHECK:-panel}" in
+  panel|master|transfer) cp "$here/${ADQ_CHECK:-panel}.test.ts" "$tmp/panel.test.ts" ;;
   *) echo 'Unknown emulator test' >&2; exit 1 ;;
 esac
 cat > "$tmp/panel.config.mts" <<CONFIG

@@ -63,7 +63,7 @@ const mockCard = (Device, Transfer, DK) => {
       jobs.push([name, where]);
       modules = [
         {
-          name: 'tak/autoeq',
+          name: 'tak/autodigieq',
           version: Device.header(files.get(where)).version,
           faults: 0,
           guard_off: false,

@@ -19,7 +19,7 @@ const built = esbuild.buildSync({
   stdin: {
     contents: `export {DkSession,hasCap,fileHashHex,runtimeAccepts,fmtVersion} from '@digi/dk-session';
 export {requestAccess,listPorts,WebMidiTransport} from './apps/web/src/modules/webmidi.ts';`,
-    sourcefile: path.join(sdk, 'auto-eq-midi.ts'),
+    sourcefile: path.join(sdk, 'autodigieq-midi.ts'),
     resolveDir: sdk,
     loader: 'ts',
   },
@@ -51,7 +51,7 @@ for (const file of built.outputFiles) {
     const map = JSON.parse(file.text);
     assert.equal(map.sources.length, map.sourcesContent.length);
     assert(
-      map.sources.every((s) => /^(packages\/|apps\/web\/|auto-eq-midi)/.test(s)),
+      map.sources.every((s) => /^(packages\/|apps\/web\/|autodigieq-midi)/.test(s)),
       map.sources.join(','),
     );
   }

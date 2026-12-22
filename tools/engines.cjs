@@ -40,7 +40,8 @@ function extract(device, runtime) {
     base.readUInt32BE(52),
     template.version.split('.').reduce((v, i) => v * 256 + Number(i), 0),
   );
-  assert.equal(base.toString('ascii', 64, 75), 'tak/autoeq\0');
+  const id = 'tak/autodigieq\0';
+  assert.equal(base.toString('ascii', 64, 64 + id.length), id);
   const offsets = {};
   for (const [name, bytes] of Object.entries(regions[0])) {
     const start = base.indexOf(bytes);

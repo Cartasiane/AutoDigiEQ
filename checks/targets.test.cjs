@@ -54,7 +54,7 @@ test('measurement reader validates full coverage, finite data and strictly incre
 test('recommendations use the source, form and rig, including spaces in rig names', () => {
   const item = { ...reference, recommended: [{ source: 'crinacle', rig: 'GRAS 43AG-7', form: 'over-ear' }] };
   const forRig = (path) => T.choices([item], { path })[0];
-  assert.equal(forRig('crinacle/GRAS 43AG-7 over-ear/Model').group, 'Recommended by AutoEq');
+  assert.equal(forRig('crinacle/GRAS 43AG-7 over-ear/Model').group, 'Recommended for this measurement');
   for (const path of [
     'crinacle/GRAS 43AG-7 in-ear/Model',
     'other/GRAS 43AG-7 over-ear/Model',

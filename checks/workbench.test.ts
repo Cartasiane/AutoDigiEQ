@@ -13,7 +13,7 @@ import { createFakeWorkers, type FakeWorker } from '@digi/workbench-core/workers
 
 test('Workbench imports a bank under Effects and compiles both instruments', async () => {
   const wasm = {
-    bytes: async (name: string) => new Uint8Array(readFileSync(join(process.env.AEQ_WASM!, name))).buffer,
+    bytes: async (name: string) => new Uint8Array(readFileSync(join(process.env.ADQ_WASM!, name))).buffer,
   };
   const headers = await DkNeeds.create(await wasm.bytes('patchkit.wasm'));
   const workerScope: { onmessage?: (e: { data: unknown }) => void } = {};
@@ -56,22 +56,22 @@ test('Workbench imports a bank under Effects and compiles both instruments', asy
       }),
       versions: async () => ({ sdkVersion: 'local', runtimeVersion: 'local' }),
     });
-    const name = basename(process.env.AEQ_FILE!),
-      data = new Uint8Array(readFileSync(process.env.AEQ_FILE!));
+    const name = basename(process.env.ADQ_FILE!),
+      data = new Uint8Array(readFileSync(process.env.ADQ_FILE!));
     const messages = await library.addFiles!([{ name, data }]);
-    assert.match(messages.join(' '), /Added .*tak\/autoeq/);
+    assert.match(messages.join(' '), /Added .*tak\/autodigieq/);
     for (const device of devices) {
       const files = await library.scan(device);
       assert.equal(files.length, 1);
       const file = files[0]!;
-      assert.equal(file.uncompiled?.id, 'tak/autoeq');
+      assert.equal(file.uncompiled?.id, 'tak/autodigieq');
       assert.equal(file.uncompiled?.group, 'Effects');
       const built = await library.read(device, file.path);
-      assert.equal(headerInfo(headers, built)?.name, 'tak/autoeq');
+      assert.equal(headerInfo(headers, built)?.name, 'tak/autodigieq');
       assert.ok(headers.of(built));
       assert.deepEqual(await library.read(device, file.path), built);
-      if (process.env.AEQ_BUILD_OUT)
-        writeFileSync(join(process.env.AEQ_BUILD_OUT, basename(name, '.dkmod') + '-' + device + '.dkm'), built);
+      if (process.env.ADQ_BUILD_OUT)
+        writeFileSync(join(process.env.ADQ_BUILD_OUT, basename(name, '.dkmod') + '-' + device + '.dkm'), built);
       const v = new DataView(built.buffer, built.byteOffset, built.byteLength).getUint32(48);
       console.log(device, 'runtime floor', [v >>> 16, (v >>> 8) & 255, v & 255].join('.'), 'bytes', built.length);
     }

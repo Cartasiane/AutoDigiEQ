@@ -7,13 +7,13 @@ const Targets = ((eq, tune) => {
   const root = eq.base.slice(0, -'results/'.length);
   const url = root + 'webapp/data/targets.json';
   const web = new Map([
-    ['AutoEq in-ear', 'autoeq-ie'],
+    ['AutoEq in-ear', 'reference-ie'],
     ['crinacle EARS + 711 Harman over-ear 2018', 'ears-711'],
     ['Diffuse Field 5128 (-1 dB/oct)', 'df-5128-tilt'],
     ['Flat', 'flat-target'],
     ['Harman in-ear 2019', 'harman-ie-2019'],
     ['Harman over-ear 2018', 'harman-oe-2018'],
-    ['HMS II.3 AutoEq in-ear', 'hms-autoeq-ie'],
+    ['HMS II.3 AutoEq in-ear', 'hms-reference-ie'],
     ['HMS II.3 Harman in-ear 2019', 'hms-ie-2019'],
     ['HMS II.3 Harman over-ear 2018', 'hms-oe-2018'],
     ['JM-1 with Harman filters', 'jm-1'],
@@ -56,13 +56,13 @@ const Targets = ((eq, tune) => {
     );
     const items = data.map((t) => {
       const id = web.get(t.label);
-      check(id && Array.isArray(t.compatible) && Array.isArray(t.recommended), 'Unknown AutoEq target');
+      check(id && Array.isArray(t.compatible) && Array.isArray(t.recommended), 'Unknown reference curve');
       const { fc, q, gain } = t.bassBoost;
       const shelf = eq.biquad('LSC', fc, gain, q);
       const points = series(t.fr.frequency, t.fr.raw);
       return {
         id,
-        label: t.label,
+        label: t.label.replace('AutoEq in-ear', 'In-ear reference'),
         compatible: t.compatible,
         recommended: t.recommended,
         url,
@@ -107,7 +107,7 @@ const Targets = ((eq, tune) => {
     return items.map((item) => {
       const recommended = Boolean(item.recommended?.some(matches));
       let group;
-      if (recommended) group = 'Recommended by AutoEq';
+      if (recommended) group = 'Recommended for this measurement';
       else if (item.compatible?.some(matches)) group = 'Compatible with this measurement';
       else if (item.id === 'flat-target') group = 'Reference';
       else if (
@@ -117,7 +117,7 @@ const Targets = ((eq, tune) => {
             !/HMS|5128|4620|EARS/.test(rig) &&
             !['Innerfidelity', 'Headphone.com Legacy', 'Rtings'].includes(source)
       )
-        group = 'More AutoEq references';
+        group = 'More reference curves';
       else group = 'Other rigs and headphone types';
       return { ...item, group, mismatch: group === 'Other rigs and headphone types' };
     });

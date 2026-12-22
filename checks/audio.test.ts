@@ -3,11 +3,11 @@ import path from 'node:path';
 import { FxRig, P0, f2w, moduleInstructions } from '@digi/sharc-rig-kit';
 import { describe, expect, it } from 'vitest';
 
-const root = process.env.AEQ_SOURCE!;
+const root = process.env.ADQ_SOURCE!;
 const module = {
-  sources: [path.join(root, 'src/dsp/autoeq.s')],
-  process: '_autoeq_process',
-  desc: '_autoeq_desc',
+  sources: [path.join(root, 'src/dsp/autodigieq.s')],
+  process: '_autodigieq_process',
+  desc: '_autodigieq_desc',
   state: '',
   devices: ['dn2', 'dt2'] as const,
 };
@@ -64,7 +64,7 @@ function sineBlock(blockIdx: number, freqHz: number, amp = 0.25): number[] {
   return out;
 }
 
-describe('tak/autoeq DN2 DSP safety & frequency response', () => {
+describe('tak/autodigieq DN2 DSP safety & frequency response', () => {
   it('sanitizes NaN/Inf inputs, recovers cleanly, and keeps registers/stores clean', async () => {
     const rig = await FxRig.open(
       [{ pc: module.process, state: module.state, desc: module.desc, params: [1.0, 0.0, 1.0, 1.0].map(f2w) }],
@@ -297,7 +297,7 @@ describe('tak/autoeq DN2 DSP safety & frequency response', () => {
   });
 });
 
-describe('tak/autoeq stereo SIMD cost', () => {
+describe('tak/autodigieq stereo SIMD cost', () => {
   it.each(module.devices)('covers cold, steady and profile-switch blocks on %s', async (device) => {
     const rig = await FxRig.open([{ pc: module.process, state: module.state, desc: module.desc }], {
       sources: module.sources,
@@ -350,7 +350,7 @@ describe('tak/autoeq stereo SIMD cost', () => {
   });
 });
 
-describe('tak/autoeq panel and bank', () => {
+describe('tak/autodigieq panel and bank', () => {
   it.each(module.devices)('selects the indicated profile at every PROF position on %s', async (device) => {
     const rig = await FxRig.open(
       [{ pc: module.process, state: module.state, desc: module.desc, params: [0, 0, 1, 1].map(f2w) }],
@@ -411,7 +411,7 @@ describe('tak/autoeq panel and bank', () => {
   );
 });
 
-describe('tak/autoeq automation endurance', () => {
+describe('tak/autodigieq automation endurance', () => {
   it.each(module.devices)(
     'survives abrupt changes, overloads and invalid words on %s',
     async (device) => {

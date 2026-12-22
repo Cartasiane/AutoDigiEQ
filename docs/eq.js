@@ -281,7 +281,7 @@ const EQ = (() => {
       ids.add(id);
       paths.add(path);
     }
-    check(items.length, 'Could not read the AutoEq index');
+    check(items.length, 'Could not read the measurement catalog');
     return items;
   }
   return {
