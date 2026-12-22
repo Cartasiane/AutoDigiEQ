@@ -145,6 +145,9 @@ async function exercise(engine, executablePath) {
     const curve = await page.locator('#curve path').last().getAttribute('d');
     const y = curve.split(' L').map((point) => Number(point.split(',')[1]));
     assert.ok(Math.max(...y) - Math.min(...y) > 40, 'NDH 30 graph must not stay flat');
+    assert.equal(await page.getByRole('heading', { level: 1 }).count(), 1);
+    assert.equal(await page.getByText('Instrument display', { exact: true }).count(), 1);
+    assert.equal(await page.locator('.oled').getAttribute('aria-hidden'), null);
     await capture('picked');
     await page.route('https://raw.githubusercontent.com/**', (route) => route.abort());
     await page.goto(pathToFileURL(path.join(site, 'index.html')).href + '#hd650');

@@ -566,6 +566,14 @@ li::marker {
     margin: -0.5rem 0 0.6rem;
   }
   .picked .intro {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .picked .intro > :not(h1) {
     display: none;
   }
   input {
