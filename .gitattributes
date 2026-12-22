@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.dkm binary
+*.dkmod binary
+docs/template.js linguist-generated=true
+modules/fx/tak/autoeq/src/dsp/profiles_gen.inc linguist-generated=true
+modules/fx/tak/autoeq/src/preset_names.h linguist-generated=true

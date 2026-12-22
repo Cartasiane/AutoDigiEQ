@@ -1,0 +1,115 @@
+/* Run the actual module initializer and menu callbacks against in-memory SDK handles. */
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "module.c"
+
+static uint8_t stored;
+static int read_result, write_result, unavailable, count, last, knob, start, writes, notice;
+static dk_ui_action_fn *actions[AUTOEQ_PROFILES];
+static void *context;
+static int handles[6];
+#define HANDLE(type, n) ((type *)&handles[n])
+
+int32_t dk_ui_open(dk_module_ctx *ctx, dk_ui **out) {
+    *out = HANDLE(dk_ui, 0);
+    return unavailable == 1 ? DK_E_MISSING : DK_OK;
+}
+int32_t dk_settings_open(dk_module_ctx *ctx, dk_settings **out) {
+    *out = HANDLE(dk_settings, 1);
+    return unavailable == 2 ? DK_E_MISSING : DK_OK;
+}
+int32_t dk_settings_get(dk_settings *s, const char *k, void *v, uint32_t cap) {
+    assert(s == HANDLE(dk_settings, 1) && !strcmp(k, "preset-v1") && cap == 1);
+    if (read_result == 1) *(uint8_t *)v = stored;
+    return read_result;
+}
+int32_t dk_settings_put(dk_settings *s, const char *k, const void *v, uint32_t n) {
+    assert(s == HANDLE(dk_settings, 1) && !strcmp(k, "preset-v1") && n == 1);
+    writes++;
+    if (write_result == DK_OK) {
+        stored = *(const uint8_t *)v;
+        read_result = 1;
+    }
+    return write_result;
+}
+int32_t dk_ui_message(dk_ui *u, const char *title, const char *line) {
+    assert(u == HANDLE(dk_ui, 0));
+    notice = strstr(title,"NOT SAVED") ? -1 : 1;
+    return 0;
+}
+void dk_ui_menu_add_text(dk_ui_menu *m, const char *text) {
+    assert(strlen(text) < DK_UI_ROW);
+}
+void dk_ui_menu_add_action(dk_ui_menu *m, const char *text, dk_ui_action_fn *fn, void *arg, int32_t i) {
+    assert(i == count++ && i < AUTOEQ_PROFILES && arg == m);
+    assert(strlen(text) < DK_UI_ROW && strlen(text) > 0);
+    if (text[0] == '*') { assert(last == -1); last = i; }
+    actions[i] = fn;
+    context = arg;
+}
+void dk_ui_menu_refresh(dk_ui_menu *m) {
+    last = -1;
+    count = 0;
+    dk_module.menu(NULL, m);
+}
+dk_fx *dk_fx_add(dk_module_ctx *ctx, uint32_t id, const char *name, const char *tab) {
+    assert(!strcmp(tab, "AEQ"));
+    return HANDLE(dk_fx, 2);
+}
+void dk_fx_set_routes(dk_fx *fx, uint32_t allowed, uint32_t def) {
+    assert(allowed == DK_ROUTE_MASTER && def == DK_ROUTE_MASTER);
+}
+void dk_fx_set_mix(dk_fx *fx, uint32_t def) { assert(def == 127); }
+dk_page *dk_fx_add_page(dk_fx *fx, const char *name, const char *tab) {
+    return HANDLE(dk_page, 3);
+}
+dk_param *dk_fx_page_add_param(dk_page *p, const char *name, const char *abbr, uint32_t kind,
+                               float lo, float hi, float def) {
+    const char *shorts[] = {"PROF","PRE","AMT","LIM"};
+    assert(knob < 4 && !strcmp(abbr, shorts[knob]));
+    assert(lo <= def && def <= hi);
+    if (knob++ == 0) { assert(lo == 0 && hi == 7); start = (int)def; }
+    return HANDLE(dk_param, 4);
+}
+void dk_fx_param_set_glyph(dk_param *p, const dk_glyph *g) {
+    assert(knob == 1 && g->w <= 26 && g->h <= 17 && g->frame_count == AUTOEQ_PROFILES);
+    for (int raw = 0; raw <= 32512; raw++)
+        assert(dk_glyph_frame_at(g, raw, 0, 32512) == (unsigned)(raw * 7 + 16256) / 32512);
+}
+static void boot(int expected) {
+    knob = 0;
+    assert(dk_module.init(NULL) == DK_OK && knob == 4 && start == expected);
+    dk_ui_menu_refresh(HANDLE(dk_ui_menu, 5));
+    assert(count == (unavailable ? 0 : 8));
+    assert(last == (unavailable ? -1 : expected));
+}
+int main(int argc, char **argv) {
+    assert(argc == 2);
+    int initial = atoi(argv[1]);
+    read_result = DK_E_SET_NOKEY;
+    boot(initial);
+    for (int i = 0; i < 8; ++i) {
+        actions[i](context, i);
+        assert(stored == i && last == i && notice == 1);
+        boot(i);
+    }
+    choose(context, -1);
+    choose(context, 8);
+    assert(writes == 8);
+    write_result = DK_E_SET_FULL;
+    actions[0](context, 0);
+    assert(last == 7 && stored == 7 && notice == -1);
+    boot(7);
+    for (int i = 8; i <= 255; i++) { stored = i; boot(initial); }
+    read_result = 0;
+    boot(initial);
+    read_result = DK_E_SET_OFF;
+    boot(initial);
+    unavailable = 1;
+    boot(initial);
+    unavailable = 2;
+    boot(initial);
+    printf("PASS startup preset %d\n", initial);
+}

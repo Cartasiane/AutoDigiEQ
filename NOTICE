@@ -1,0 +1,19 @@
+AutoEQ for Digikit
+Copyright (C) 2026 tak (Cartasiane)
+SPDX-License-Identifier: AGPL-3.0-or-later
+https://github.com/Cartasiane/autoeq-digikit
+
+This independent module and preset builder are distributed under the GNU Affero
+General Public License, version 3 or any later version. See LICENSE.
+Console design adapted from the Mutation style kit provided by the author.
+
+Built for digikit by Em D - https://github.com/ElekLabs/digikit
+The device packages are built with the Digikit SDK. See NOTICE.digikit for
+its attribution and additional terms. This project is independent of Elektron,
+ElekLabs, AutoEq and the headphone manufacturers.
+
+The starter tones are original. No third-party AutoEq measurement database or
+headphone correction settings are distributed in the repository or starter.
+When requested, the browser reads published results from
+https://github.com/jaakkopasanen/AutoEq and converts them on the user's
+computer. The license above does not grant rights to third-party data.

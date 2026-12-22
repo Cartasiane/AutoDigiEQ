@@ -1,0 +1,47 @@
+[module]
+id = "tak/autoeq"
+version = "0.2.0"
+name = "AutoEQ"
+category = "fx"
+type = "fx"
+author = "tak"
+status = "experimental"
+summary = "Choose a headphone preset by name. Ten stereo EQ bands, trim, blend and limiter."
+dynamic = true
+ports = ["dt2-1.17", "dn2-1.12"]
+requires = []
+conflicts = []
+
+[targets]
+"dt2-1.17" = "experimental"
+"dn2-1.12" = "experimental"
+
+[[fx]]
+id = "autoeq"
+
+[uses.dt2]
+"machines.param_rows" = 0
+"machines.page_rows" = 0
+"core.arena" = 436
+"fx.cost" = 4800
+"fx.param_rows" = 5
+"fx.send_rows" = 0
+
+[uses.dn2]
+"machines.param_rows" = 0
+"machines.page_rows" = 0
+"core.arena" = 436
+"fx.cost" = 4800
+"fx.param_rows" = 5
+"fx.send_rows" = 0
+
+[[object]]
+path = "build/autoeq-cf.dko.json"
+sources = ["src/module.c"]
+place = "cf.expansion"
+
+[[object]]
+path = "build/autoeq-dsp.dko.json"
+sources = ["src/dsp/autoeq.s"]
+place = "dsp.l2"
+devices = ["dt2", "dn2"]

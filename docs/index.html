@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      name="description"
+      content="Find a headphone preset by name and build a local AutoEQ mod for Digitone II or Digitakt II with Digikit Workbench."
+    />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#0f0f13" />
+    <title>AutoEQ for Digikit · Headphone presets</title>
+    <link rel="icon" href="mark.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="eq.js"></script>
+    <script defer src="pack.js"></script>
+    <script defer src="template.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#search">Skip to search</a>
+    <header>
+      <div class="wordmark">
+        <pre aria-hidden="true">
+    _   _   _ _____ ___  _____ ___
+   / &#92; | | | |_   _/ _ &#92;| ____/ _ &#92;
+  / _ &#92;| | | | | || | | |  _|| | | |
+ / ___ &#92; |_| | | || |_| | |__| |_| |
+/_/   &#92;_&#92;___/  |_| &#92;___/|_____&#92;__&#92;_&#92;</pre>
+        <span class="sr">AutoEQ</span>
+      </div>
+      <div class="wrap bar">
+        <nav>
+          <button id="help">Install guide</button
+          ><a href="https://github.com/ElekLabs/digikit#readme" target="_blank" rel="noopener">Digikit ↗</a>
+        </nav>
+        <span class="micro" id="version"></span>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="intro">
+        <span class="micro">Headphone EQ for Digikit</span>
+        <h1>Choose your headphones</h1>
+        <p>
+          Pick a model for your Digitone II or Digitakt II. Import the download in Digikit’s desktop Workbench.
+        </p>
+      </div>
+      <noscript
+        >Enable JavaScript for headphone presets or
+        <a href="downloads/autoeq-starter.dkmod">download the starter tones</a>.</noscript
+      >
+      <div class="workspace">
+        <section class="library panel" aria-label="Headphone library" id="library">
+          <h2 class="legend">Headphone presets</h2>
+          <div class="search">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="10" cy="10" r="7" />
+              <path d="m15 15 6 6" />
+            </svg>
+            <input
+              type="search"
+              id="search"
+              aria-label="Search by brand or model"
+              placeholder="Search by brand or model"
+              autocomplete="off"
+            />
+          </div>
+          <div class="catalog">
+            <button id="all">Search the full AutoEq catalog</button><span role="status" id="catalogStatus"></span>
+          </div>
+          <div class="listhead"><span>Brand / Model</span><span id="count" role="status"></span></div>
+          <div id="list" role="radiogroup" aria-label="Headphone preset"></div>
+          <div id="empty" hidden>
+            <strong>No matching preset</strong>
+            <p id="emptyHint">Try fewer words or search the full catalog.</p>
+            <button id="clear">Show all presets</button>
+          </div>
+          <button hidden id="more">Show more</button>
+          <p class="note">
+            Model missing? Choose <button id="flat">Flat</button> to leave the frequency balance unchanged.
+          </p>
+        </section>
+        <article id="detail" class="panel window" tabindex="-1" aria-label="Selected preset">
+          <span class="legend">Your mod</span>
+          <button id="change">← Change headphones</button>
+          <p id="prompt" hidden>Choose a matching preset from the list to see your download.</p>
+          <div id="selection">
+            <div class="display">
+              <div class="identity">
+                <div aria-live="polite" aria-atomic="true">
+                  <div id="maker" class="micro"></div>
+                  <h2 id="model"></h2>
+                  <div id="variant"></div>
+                </div>
+                <div class="oled" aria-hidden="true"><span id="screen"></span><b>PROF</b></div>
+              </div>
+              <p id="loading" role="status">Loading correction…</p>
+              <button hidden id="retry">Retry profile</button>
+              <div id="plot">
+                <div class="graphTitle"><span>Correction / dB</span><span>Hz</span></div>
+                <svg
+                  id="curve"
+                  role="img"
+                  aria-label="Equalizer gain from 20 hertz to 20 kilohertz before preamp trim"
+                ></svg>
+                <div class="readouts">
+                  <div><span>Built-in preamp</span><strong id="gain"></strong></div>
+                  <div><span>Sample rate</span><strong id="rate"></strong></div>
+                </div>
+              </div>
+            </div>
+            <label id="include"
+              ><input type="checkbox" checked id="studio" /> Include other studio headphones</label
+            >
+            <div class="download">
+              <button class="button primary" disabled id="download">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" /></svg
+                >Download .dkmod
+              </button>
+              <button class="button" id="share" aria-label="Copy link to selected preset" title="Copy preset link">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m9 15 6-6m-5-2 3-3a5 5 0 0 1 7 7l-3 3m-3 3-3 3a5 5 0 0 1-7-7l3-3" />
+                </svg>
+              </button>
+            </div>
+            <div id="status" role="status"></div>
+            <button id="next" hidden>How to install →</button>
+            <input readonly hidden id="url" aria-label="Preset link" />
+            <p class="caption" id="summary"></p>
+            <details>
+              <summary>What's in my download?</summary>
+              <ol id="bank"></ol>
+              <p>Only install one AutoEQ bank. Changing banks can change how saved kits sound.</p>
+            </details>
+            <p class="source">
+              Your browser builds the file locally from <a id="source" target="_blank" rel="noopener">AutoEq</a>.
+              Share the preset link to help someone build their own copy.
+            </p>
+          </div>
+        </article>
+      </div>
+      <section id="starter" class="setup panel">
+        <h2 class="legend">Starter mod</h2>
+        <p>
+          Flat plus seven original tones, with no headphone data. Use the .dkmod for Workbench. Prebuilt .dkm files
+          target Digikit 0.17.3 only.
+        </p>
+        <div class="alternates">
+          <a download href="downloads/autoeq-starter.dkmod">Starter .dkmod</a>
+          <a download href="downloads/autoeq-starter-dn2.dkm">Digitone II .dkm</a>
+          <a download href="downloads/autoeq-starter-dt2.dkm">Digitakt II .dkm</a>
+        </div>
+      </section>
+      <section class="setup panel">
+        <h2 class="legend">Already installed?</h2>
+        <p>
+          Open <b>FUNC + FX</b>, then move down to <b>AEQ</b>. Turn encoder <b>A</b> (PROF) until the name matches.
+          Use presets already in your bank without reinstalling.
+        </p>
+        <p>
+          For a full list, open <b>Settings → Digikit → Modules</b>, highlight AutoEQ and press
+          <b>Right → Settings</b>. Highlight a name with the arrows, then press <b>Yes</b>. The starred choice
+          becomes the default for new kits after restart.
+        </p>
+        <p>
+          Start with PRE at 0, AMT and MIX at 127, and LIM on. The correction affects the master output, including
+          your speakers. Turn MIX to 0 for bypass.
+        </p>
+      </section>
+    </main>
+    <footer>
+      <div class="wrap foot">
+        <div>
+          AutoEQ by tak · <a href="https://github.com/ElekLabs/digikit">digikit by Em D</a> ·
+          <a href="https://github.com/Cartasiane/autoeq-digikit">Source &amp; license</a> ·
+          <a href="downloads/SHA256SUMS">Starter checksums</a>
+        </div>
+        <fieldset>
+          <legend>Phosphor</legend>
+          <button data-color="pink">Pink</button><button data-color="amber">Amber</button>
+          <button data-color="green">Green</button><button data-color="blue">Blue</button>
+        </fieldset>
+      </div>
+    </footer>
+    <dialog class="window" aria-labelledby="guide">
+      <form method="dialog"><button aria-label="Close guide">×</button></form>
+      <h2 id="guide">Install AutoEQ</h2>
+      <p>
+        For Digitone II 1.12 or Digitakt II 1.17 already running Digikit with the FX service. Tested in emulation.
+        No firmware included.
+      </p>
+      <ol>
+        <li>Choose a model and download <b id="file"></b>. Leave the file intact.</li>
+        <li>
+          Open <b>Transfer → Modules</b> in
+          <a href="https://github.com/ElekLabs/digikit#readme" target="_blank" rel="noopener">Digikit Workbench</a>
+          on your computer. Choose <b>Import .dkm / .dkmod</b> and select your file. Use the desktop app with its
+          module compiler. The web Transfer page may hide imported packages.
+        </li>
+        <li>
+          Connect your instrument by USB and select it as the target. Under <b>Effects</b>, select <b>autoeq</b>.
+          Enable <b>load at boot</b> to keep it active after restart. Choose <b>Install</b>, then <b>Load</b>.
+        </li>
+        <li>
+          Lower the volume and open <b>FUNC + FX → AEQ</b>. Look for <b id="guideName"></b> above PROF. Saved kits
+          and your saved default take priority. Turn encoder A to change it.
+        </li>
+      </ol>
+      <p>
+        Already in the library? Keep your previous file, then remove the old library entry before importing. Saved
+        kits store positions, so replacing a bank may change their sound.
+      </p>
+    </dialog>
+  </body>
+</html>
