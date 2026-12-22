@@ -241,7 +241,7 @@ async function cardDialog(page, capture) {
   await page.waitForSelector('#usbStatus.problem');
   assert.match(await page.innerText('#usbStatus'), /busy/);
   await page.click('#activate');
-  await page.waitForFunction(() => document.querySelector('#usbTitle').textContent.includes('running'));
+  await page.waitForFunction(() => document.querySelector('#usbTitle').textContent === 'AutoDigiEQ is running');
   await page.click('#finish');
   await page.click('#install');
   await review();
@@ -251,7 +251,7 @@ async function cardDialog(page, capture) {
   await page.waitForSelector('#activate:visible');
   assert.equal(await page.innerText('#activate'), 'Reload now');
   await page.click('#activate');
-  await page.waitForFunction(() => document.querySelector('#usbTitle').textContent.includes('running'));
+  await page.waitForFunction(() => document.querySelector('#usbTitle').textContent === 'AutoDigiEQ is running');
   assert.deepEqual(await page.evaluate(() => card.jobs.map((a) => a[0])), ['load', 'reload']);
   assert.equal(await page.evaluate(() => card.writes.length), 1);
   await page.click('#finish');
@@ -297,6 +297,24 @@ async function targetCurves(page, tag, url, capture) {
   await page.waitForSelector('#target:enabled');
   assert.equal(await page.locator('#target option').count(), 21);
   assert.equal(await page.locator('#target option').first().textContent(), 'Published correction');
+  for (const [id, label] of [
+    ['reference-ie', 'In-ear reference'],
+    ['hms-reference-ie', 'HMS II.3 In-ear reference'],
+  ]) {
+    await page.selectOption('#target', id);
+    await page.waitForSelector('#install:enabled');
+    assert.equal(await page.locator('#target option:checked').textContent(), label);
+    assert.equal(page.url(), url + '#ndh30-oratory@' + id);
+    await page.reload();
+    await page.waitForSelector('#install:enabled');
+    assert.equal(await page.inputValue('#target'), id);
+    await page.click('#install');
+    assert.ok((await page.innerText('#usbName')).includes(label));
+    await page.keyboard.press('Escape');
+    const [file] = await Promise.all([page.waitForEvent('download'), page.click('#download')]);
+    assert.ok(file.suggestedFilename().startsWith('AutoDigiEQ-'));
+    assert.ok(file.suggestedFilename().endsWith('-' + id + '.dkmod'));
+  }
   await page.selectOption('#target', 'optimum-hifi');
   await page.waitForSelector('#install:enabled');
   const response = await page.locator('#curve path').last().getAttribute('d');

@@ -36,7 +36,19 @@ No capture overflows or module faults were reported. The two channels carried th
 | Compilers | Ten source packages matched byte for byte across browsers. All 40 device builds from each browser matched independent native or WebAssembly builds across both instruments and both runtime families. Normal, customized, extreme and alternate-target tunings were also exercised in the DSP harness. |
 | USB sessions | Verified the SDK Web MIDI session on a disposable Digitone II emulator card with both link and SHARC modes. The tests cover review, install, file readback, a repeated review and a running FX row. In-memory card tests also cover duplicate modules, changed devices or files, wrong runtimes, incompatible dependencies, interrupted transfers, corrupt reads, load failures and active module changes. |
 | SHARC | Four packages passed 13 cases each. Checked selection at all 128 encoder positions and around the transition, 1,024 stress blocks per device, overloads, invalid values, limiting, amount ramps and channel isolation. Peak measured total cost was 4,735 instructions within the declared 5,500. At 20 test tones on the Digitone II rig the largest deviation from the imported float32 cascade was below 0.0036 dB. |
-| Full Digitone II emulator | Verified the name display, encoder A, the default list and persistence after reboot. In the 0.2.1 master audio tests, for the published, custom and Optimum HiFi NDH 30 corrections, compared at least 28,224 stereo frames in each run against an independent float64 cascade driven by MIX bypass. Relative waveform RMS error stayed below 0.034%. Flat versus bypass was below 0.00002% with the quiet test signal. |
+| Full Digitone II emulator | Verified the name display, encoder A, the default list and persistence after reboot. All three master audio comparisons below passed with no reported module faults. |
+
+### AutoDigiEQ 0.2.2 master output in the Digitone II emulator
+
+Each link opens the exact Neumann NDH 30 (oratory1990) tuning tested. We recorded the master with the headset selected, Flat selected, MIX bypassed and the correction restored. We applied the compiled preamp and filters in float64 to the bypass signal to predict the corrected waveform. Each comparison used at least 28,224 stereo frames after aligning the note start. The table shows the larger relative RMS error across both channels and both corrected recordings.
+
+| Tuning | Automatic preamp | Relative waveform error |
+| --- | ---: | ---: |
+| [Published correction](https://cartasiane.github.io/AutoDigiEQ/#ndh30-oratory) | −7.1 dB | 0.02614% |
+| [Bass +3 dB, mids −1 dB, treble +2 dB, correction 85%](https://cartasiane.github.io/AutoDigiEQ/#ndh30-oratory~3,-1,2,85) | −7.6 dB | 0.03373% |
+| [Optimum HiFi, bass +0.5 dB](https://cartasiane.github.io/AutoDigiEQ/#ndh30-oratory@optimum-hifi~0.5,0,0,100) | −5.4 dB | 0.02050% |
+
+Flat differed from MIX bypass by less than 0.00002% RMS on this quiet signal. These checks measure the digital signal path in software. They cannot establish how a physical headphone output sounds or how it behaves at high levels.
 
 ### What a target means
 

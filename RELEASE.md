@@ -8,7 +8,7 @@ Install directly over USB in desktop Chrome or Edge, or download a personalized 
 - **Before loading**, lower the volume and disable any earlier headphone EQ. AutoDigiEQ installs separately as `tak/autodigieq`.
 - **On the instrument**, open **FUNC + FX → ADQ**. Turn **A** right for your headphones or left for Flat. For full preset names, open **Settings → Digikit → Modules → AUTODIGIEQ → Right → Settings**.
 
-This is an experimental prerelease. We tested this build in Chromium, WebKit and the Digitone II emulator. Physical audio measurements are from an earlier prototype.
+This is an experimental prerelease. Chromium and WebKit produced the same 40 device builds as the SDK. All three NDH 30 tunings passed the Digitone II emulator’s master output test with less than 0.034% relative RMS error. Physical audio measurements are from an earlier prototype.
 
 [Installation and controls](https://github.com/Cartasiane/AutoDigiEQ/tree/v0.2.2#install) · [Test results](https://github.com/Cartasiane/AutoDigiEQ/blob/v0.2.2/VALIDATION.md) · [Report an issue](https://github.com/Cartasiane/AutoDigiEQ/issues/new/choose)
 
