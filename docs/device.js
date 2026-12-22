@@ -7,7 +7,7 @@ const Device = ((engines, pack) => {
   const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
   const equal = (a, b) => a.length === b.length && a.every((v, i) => b[i] === v);
   const requireValid = (ok) => {
-    if (!ok) throw Error('AutoEQ data failed validation. Refresh this page and try again.');
+    if (!ok) throw Error('AutoDigiEQ data failed validation. Refresh this page and try again.');
   };
   function header(bytes) {
     if (bytes.length < 160 || hex(bytes.subarray(0, 4)) !== '444b4d46') return;

@@ -55,7 +55,7 @@ void dk_ui_menu_refresh(dk_ui_menu *m) {
     dk_module.menu(NULL, m);
 }
 dk_fx *dk_fx_add(dk_module_ctx *ctx, uint32_t id, const char *name, const char *tab) {
-    assert(!strcmp(tab, "AEQ"));
+    assert(!strcmp(name, "AutoDigiEQ") && !strcmp(tab, "AEQ"));
     return HANDLE(dk_fx, 2);
 }
 void dk_fx_set_routes(dk_fx *fx, uint32_t allowed, uint32_t def) {
@@ -63,6 +63,7 @@ void dk_fx_set_routes(dk_fx *fx, uint32_t allowed, uint32_t def) {
 }
 void dk_fx_set_mix(dk_fx *fx, uint32_t def) { assert(def == 127); }
 dk_page *dk_fx_add_page(dk_fx *fx, const char *name, const char *tab) {
+    assert(!strcmp(name, "AutoDigiEQ") && !strcmp(tab, "AEQ"));
     return HANDLE(dk_page, 3);
 }
 dk_param *dk_fx_page_add_param(dk_page *p, const char *name, const char *abbr, uint32_t kind,

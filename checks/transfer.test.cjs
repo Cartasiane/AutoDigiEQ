@@ -77,6 +77,27 @@ test('legacy path is updated in place and the pre-update bytes stay available to
   assert.deepEqual(plan.previous.bytes, backup);
   assert.equal(r.files.has(path), false);
 });
+test('an active 0.2.1 module upgrades in place without changing boot selections', async () => {
+  for (const port of ['dn2', 'dt2'])
+    for (const minor of [17, 20])
+      for (const where of [path, 'modules/autoeq-' + port + '.dkm']) {
+        const r = await rig(port, minor);
+        const old = await file({ name: 'tak/autoeq', version: 0x201, runtime: minor << 8 });
+        r.files.set(where, old);
+        await r.loadAndWait(where);
+        const plan = await Transfer.review(r, port, profile);
+        assert.equal(plan.previous.version, '0.2.1');
+        assert.equal(plan.active, true);
+        assert.equal(plan.path, where);
+        assert.deepEqual(plan.previous.bytes, old);
+        await Transfer.install(r, plan);
+        assert.deepEqual(r.writes, [where]);
+        assert.deepEqual(r.files.get('selection'), Uint8Array.of(3, 2, 1));
+        await Transfer.load(r, plan);
+        assert.deepEqual(r.jobs.at(-1), ['reload', where]);
+        assert.equal((await Transfer.review(r, port, profile)).same, true);
+      }
+});
 test('decline unsafe, incompatible and unverified devices before writing', async () => {
   for (const bad of [
     { port: 'dt2' },
@@ -101,7 +122,7 @@ test('decline unsafe, incompatible and unverified devices before writing', async
     assert.deepEqual(r.writes, []);
   }
 });
-test('protect foreign, duplicate, newer, corrupt and ambiguous AutoEQ files', async () => {
+test('protect foreign, duplicate, newer, corrupt and ambiguous AutoDigiEQ files', async () => {
   for (const edit of ['foreign', 'duplicate', 'newer', 'corrupt', 'missing', 'incompatible', 'invalidPort']) {
     const r = await rig();
     const old = await file({ name: 'tak/autoeq', version: 0x100 });

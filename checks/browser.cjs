@@ -9,9 +9,10 @@ const site = path.join(__dirname, '../docs');
 const bank = require('../docs/eq.js').studio;
 const relativeURL = require('../docs/targets.js').measurementURL(bank.find((p) => p.id === 'dt770-80'));
 const out = process.env.SCREENSHOTS;
+const basePath = '/AutoDigiEQ/';
 const server = http.createServer((req, res) => {
-  if (!req.url.startsWith('/autoeq/')) return res.writeHead(404).end();
-  const name = req.url.slice(8).split('?')[0] || 'index.html';
+  if (!req.url.startsWith(basePath)) return res.writeHead(404).end();
+  const name = req.url.slice(basePath.length).split('?')[0] || 'index.html';
   const target = path.resolve(site, name);
   if (!target.startsWith(site + path.sep) || !fs.existsSync(target) || !fs.statSync(target).isFile())
     return res.writeHead(404).end();
@@ -204,6 +205,7 @@ async function cardDialog(page, capture) {
   assert.match(await page.innerText('#replace'), /0\.1\.0/);
   assert.equal(await page.evaluate(() => card.writes.length), 0);
   const [backup] = await Promise.all([page.waitForEvent('download'), page.click('#backup')]);
+  assert.match(backup.suggestedFilename(), /^AutoDigiEQ-dn2-/);
   assert.ok(
     fs.readFileSync(await backup.path()).equals(Buffer.from(await page.evaluate(() => Array.from(prevFile)))),
   );
@@ -220,6 +222,7 @@ async function cardDialog(page, capture) {
   await page.evaluate(() => window.continueWrite());
   await page.waitForSelector('#activate:visible');
   assert.match(await page.innerText('#usbTitle'), /verified/);
+  assert.equal(await page.innerText('#moduleEntry'), 'AUTOEQ-DN2');
   assert.deepEqual(await page.evaluate(() => card.writes), ['modules/autoeq-dn2.dkm']);
   assert.deepEqual(await page.evaluate(() => card.jobs), []);
   assert.ok(
@@ -353,12 +356,19 @@ async function exercise(engine, executablePath) {
       if (r.status() === 404 && r.url() === relativeURL) return;
       if (r.status() >= 400) errors.push(r.url());
     });
-    const url = process.env.PUBLIC_URL || 'http://127.0.0.1:' + server.address().port + '/autoeq/';
+    const url = process.env.PUBLIC_URL || 'http://127.0.0.1:' + server.address().port + basePath;
     const capture = async (label) => {
       if (out) await page.screenshot({ path: path.join(out, tag + '-' + label + '.png'), fullPage: true });
     };
     await page.goto(url);
 
+    assert.match(await page.title(), /^AutoDigiEQ for Digikit/);
+    assert.equal(await page.textContent('.wordmark .sr'), 'AutoDigiEQ');
+    assert.match(await page.textContent('#version'), /^AutoDigiEQ /);
+    assert.equal(
+      await page.getAttribute('link[rel=canonical]', 'href'),
+      'https://cartasiane.github.io/AutoDigiEQ/',
+    );
     assert.equal(await page.getByRole('radio').count(), 7);
     assert.equal(await page.getByRole('radio', { checked: true }).count(), 0);
     assert.equal(await page.isVisible('#download'), false);
@@ -384,6 +394,7 @@ async function exercise(engine, executablePath) {
       await page.waitForSelector('#download:enabled');
       assert.ok(!/NaN|Infinity/.test(await page.locator('#curve path').last().getAttribute('d')));
       const [file] = await Promise.all([page.waitForEvent('download'), page.click('#download')]);
+      assert.ok(file.suggestedFilename().startsWith('AutoDigiEQ-'));
       assert.ok(file.suggestedFilename().endsWith(p.id + '.dkmod'));
       assert.ok(fs.statSync(await file.path()).size > 50000);
       await saveBuild(page, file, tag, p.id);
@@ -392,7 +403,7 @@ async function exercise(engine, executablePath) {
     await page.waitForSelector('#download:enabled');
     assert.equal(await page.textContent('#model'), 'MDR-7506');
     await page.click('#help');
-    assert.match(await page.innerText('#guideDialog'), /Install AutoEQ/);
+    assert.match(await page.innerText('#guideDialog'), /Install AutoDigiEQ/);
     await page.keyboard.press('Escape');
     assert.equal(await page.isVisible('#guideDialog'), false);
     const search = page.locator('#search');

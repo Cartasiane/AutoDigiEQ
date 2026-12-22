@@ -88,7 +88,7 @@ test('Digitone II master audio with headset correction, Flat and MIX bypass', as
       ],
       selection: [preset.name],
     });
-    rt = await runtimeRig('dn2', 'AutoEQ', {
+    rt = await runtimeRig('dn2', 'AutoDigiEQ', {
       lifecycle: 'fresh',
       fresh: true,
       image: { kind: 'daemon', patchSet: 'sample-tracks' },
@@ -105,7 +105,7 @@ test('Digitone II master audio with headset correction, Flat and MIX bypass', as
       expect(modules[0].faults).toBeFalsy();
       expect(modules[0].guard_off).toBeFalsy();
       expect(modules[0].effects[0].running).toBeTruthy();
-      await session.expectNoFault('AutoEQ');
+      await session.expectNoFault('AutoDigiEQ');
     };
     await check();
     await effectPage(rt);

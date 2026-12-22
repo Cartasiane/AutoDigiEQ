@@ -1,7 +1,7 @@
 ---
-name: AutoEQ test report
+name: AutoDigiEQ test report
 about: Report an installation, preset selection or audio issue
-title: "[0.2.1] "
+title: "[0.2.2] "
 ---
 
 ### Setup
@@ -9,7 +9,7 @@ title: "[0.2.1] "
 - Instrument and OS
 - Digikit runtime and installation method
 - Browser and operating system, if relevant
-- AutoEQ version and preset link
+- AutoDigiEQ version and preset link
 - Headphone model, measurement source and tuning
 - New or previously saved kit
 

@@ -68,8 +68,16 @@ const Installer = (() => {
     el('deviceInfo').hidden = false;
     text('instrument', plan.instrument);
     text('runtime', plan.runtime);
+    text(
+      'moduleEntry',
+      plan.path
+        .split('/')
+        .pop()
+        .replace(/\.dkm$/i, '')
+        .toUpperCase(),
+    );
     const files = plan.missing.map((x) => x.label);
-    if (!plan.same) files.push('AutoEQ ' + plan.version);
+    if (!plan.same) files.push('AutoDigiEQ ' + plan.version);
     text(
       'writes',
       files.length ? files.join(' + ') + ' · ' + (plan.required / 1024).toFixed(1) + ' KiB' : 'Already on card',
@@ -77,7 +85,7 @@ const Installer = (() => {
     if (plan.previous && !plan.same) {
       text(
         'replace',
-        'Replace AutoEQ ' +
+        'Replace version ' +
           plan.previous.version +
           ' at ' +
           plan.path +
@@ -86,7 +94,7 @@ const Installer = (() => {
       el('replace').hidden = false;
       backupURL = URL.createObjectURL(new Blob([plan.previous.bytes], { type: 'application/octet-stream' }));
       el('backup').href = backupURL;
-      el('backup').download = 'autoeq-' + plan.device + '-' + plan.previous.version + '-backup.dkm';
+      el('backup').download = 'AutoDigiEQ-' + plan.device + '-' + plan.previous.version + '-backup.dkm';
       el('backup').hidden = false;
     }
     status(
@@ -98,7 +106,7 @@ const Installer = (() => {
               : '') +
             'Startup selections stay unchanged.',
     );
-    text('commit', !files.length ? 'Verify' : plan.previous && !plan.same ? 'Replace AutoEQ' : 'Install');
+    text('commit', !files.length ? 'Verify' : plan.previous && !plan.same ? 'Replace AutoDigiEQ' : 'Install');
     actions('commit');
   }
   async function connect(access, pair, token) {
@@ -176,11 +184,11 @@ const Installer = (() => {
     const token = run;
     actions(null, true);
     el('usbProgress').removeAttribute('value');
-    status('Checking the file and loading AutoEQ…');
+    status('Checking the file and loading AutoDigiEQ…');
     try {
       await Transfer.load(connection.session, plan);
       if (!current(token)) return;
-      text('usbTitle', 'AutoEQ is running');
+      text('usbTitle', 'AutoDigiEQ is running');
       status('Master effect active. Turn A to the right for ' + profile.label.join(' ') + ', or left for Flat.');
       actions('done');
       closePort();

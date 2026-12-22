@@ -281,7 +281,7 @@ $('retryTargets').onclick = () => select(selected, false);
 
 function filename() {
   return (
-    'autoeq-' +
+    'AutoDigiEQ-' +
     template.version +
     '-' +
     selected.id.replace(/^extra-/, '') +
@@ -602,7 +602,7 @@ async function route() {
   showDetail(Boolean(p));
 }
 window.addEventListener('hashchange', route);
-$('version').textContent = 'AutoEQ ' + template.version + ' · Experimental';
+$('version').textContent = 'AutoDigiEQ ' + template.version + ' · Experimental';
 new ResizeObserver(draw).observe($('curve'));
 route();
 document.querySelector('.skip').onclick = (e) => {
@@ -620,11 +620,11 @@ for (const b of themes)
   b.onclick = () => {
     theme(b.dataset.color);
     try {
-      localStorage.setItem('autoeq-color', b.dataset.color);
+      localStorage.setItem('autodigieq-color', b.dataset.color);
     } catch {}
   };
 try {
-  theme(localStorage.getItem('autoeq-color'));
+  theme(localStorage.getItem('autodigieq-color') ?? localStorage.getItem('autoeq-color'));
 } catch {
   theme('pink');
 }

@@ -12,7 +12,7 @@ import { effectPage, pageKit } from '@digi/regression/runtime/fx-pages-ui.ts';
 import { encoder, waitClock } from '@digi/test-support';
 import { expect, test } from 'vitest';
 
-test('DN2 standalone AutoEQ boots, displays the selected default and follows encoder A', async () => {
+test('DN2 standalone AutoDigiEQ boots, displays the selected default and follows encoder A', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aeq-card-'));
   const out = process.env.AEQ_ARTIFACTS!;
   const services = process.env.AEQ_SERVICES!;
@@ -28,7 +28,7 @@ test('DN2 standalone AutoEQ boots, displays the selected default and follows enc
       ],
       selection: [preset.name],
     });
-    rt = await runtimeRig('dn2', 'AutoEQ', {
+    rt = await runtimeRig('dn2', 'AutoDigiEQ', {
       lifecycle: 'fresh',
       fresh: true,
       image: { kind: 'daemon', patchSet: 'sample-tracks' },
@@ -45,7 +45,7 @@ test('DN2 standalone AutoEQ boots, displays the selected default and follows enc
       expect(modules[0].faults).toBeFalsy();
       expect(modules[0].guard_off).toBeFalsy();
       expect(modules[0].effects[0].running).toBeTruthy();
-      await session.expectNoFault('AutoEQ');
+      await session.expectNoFault('AutoDigiEQ');
     };
     await check();
     await effectPage(rt);
@@ -108,13 +108,13 @@ test('DN2 standalone AutoEQ boots, displays the selected default and follows enc
       session,
       () => next.modules(),
       (modules) => modules.some((m) => m.name === 'tak/autoeq' && m.effects[0]?.running),
-      { emulatedMs: 30000, intervalMs: 500, retry: true, message: 'AutoEQ loaded on restart' },
+      { emulatedMs: 30000, intervalMs: 500, retry: true, message: 'AutoDigiEQ loaded on restart' },
     );
     expect(settingsValue(await readSettingsRecord(next), preference)).toEqual(new Uint8Array([0]));
     await effectPage(rt);
     await capture('restart');
     expect(Math.round((await kit.raw(0)) / 32512)).toBe(0);
-    await session.expectNoFault('after AutoEQ restart');
+    await session.expectNoFault('after AutoDigiEQ restart');
   } finally {
     await rt?.close();
     fs.rmSync(dir, { recursive: true, force: true });

@@ -1,4 +1,4 @@
-// tak/autoeq: 13-band stereo parametric AutoEQ for headphones on the Master FX bus.
+// tak/autoeq: 13-band stereo parametric AutoDigiEQ for headphones on the Master FX bus.
 // The planar input becomes interleaved dry and wet blocks. Each transposed direct-form II
 // section updates independent left/right delay pairs. The output blends with ramped AMT,
 // applies the selected limiter, and returns to planar layout.

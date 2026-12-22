@@ -402,7 +402,7 @@ describe('tak/autoeq panel and bank', () => {
           const hz = (w * FS) / (2 * Math.PI);
           worst = Math.max(worst, Math.abs(measured - theoreticalMagDb(index, hz)));
         }
-        console.log('AutoEQ slot', index, 'max error dB', worst);
+        console.log('AutoDigiEQ slot', index, 'max error dB', worst);
         expect(worst).toBeLessThan(0.1);
       } finally {
         await rig.close();
@@ -458,7 +458,7 @@ describe('tak/autoeq automation endurance', () => {
         await rig.block(clean);
         const recovered = await rig.block(clean);
         expect(recovered.scratch.every((x, i) => Math.abs(x - clean[i]!) < 1e-6)).toBe(true);
-        console.log('AutoEQ stress peak', device, peak);
+        console.log('AutoDigiEQ stress peak', device, peak);
       } finally {
         await rig.close();
       }

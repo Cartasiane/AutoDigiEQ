@@ -38,7 +38,7 @@ export {requestAccess,listPorts,WebMidiTransport} from './apps/web/src/modules/w
   outfile: 'digikit.js',
   banner: {
     js:
-      '/*! AGPL-3.0-or-later | AutoEQ browser bundle derived from digikit by Em D - https://github.com/ElekLabs/digikit | ' +
+      '/*! AGPL-3.0-or-later | AutoDigiEQ browser bundle derived from digikit by Em D - https://github.com/ElekLabs/digikit | ' +
       source +
       ' | See NOTICE.digikit */',
   },

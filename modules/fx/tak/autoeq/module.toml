@@ -1,7 +1,7 @@
 [module]
 id = "tak/autoeq"
-version = "0.2.1"
-name = "AutoEQ"
+version = "0.2.2"
+name = "AutoDigiEQ"
 category = "fx"
 type = "fx"
 author = "tak"

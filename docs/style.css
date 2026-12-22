@@ -104,7 +104,7 @@ footer {
 }
 .wordmark pre {
   margin: 0;
-  font: 750 clamp(0.65rem, 2.4vw, 0.95rem)/1 var(--mono);
+  font: 750 min(2.72vw, 0.95rem)/1 var(--mono);
 }
 .bar,
 nav,

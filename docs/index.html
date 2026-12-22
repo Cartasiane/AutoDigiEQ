@@ -5,37 +5,39 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta
       name="description"
-      content="Choose headphones, adjust the EQ, compare with your music and install directly over USB on a Digitone II or Digitakt II running Digikit."
+      content="Choose headphones in AutoDigiEQ, adjust the EQ, compare with your music and install directly over USB on a Digitone II or Digitakt II running Digikit."
     />
     <meta name="referrer" content="no-referrer" />
+    <meta name="application-name" content="AutoDigiEQ" />
+    <link rel="canonical" href="https://cartasiane.github.io/AutoDigiEQ/" />
     <meta name="theme-color" content="#0f0f13" />
-    <title>AutoEQ for Digikit · Headphone presets</title>
+    <title>AutoDigiEQ for Digikit · Headphone presets</title>
     <link rel="icon" href="mark.svg" />
-    <link rel="stylesheet" href="style.css?v=0.2.1" />
-    <script defer src="eq.js?v=0.2.1"></script>
-    <script defer src="pack.js?v=0.2.1"></script>
-    <script defer src="template.js?v=0.2.1"></script>
-    <script defer src="tune.js?v=0.2.1"></script>
-    <script defer src="targets.js?v=0.2.1"></script>
-    <script defer src="engines.js?v=0.2.1"></script>
-    <script defer src="device.js?v=0.2.1"></script>
-    <script defer src="digikit.js?v=0.2.1"></script>
-    <script defer src="transfer.js?v=0.2.1"></script>
-    <script defer src="install.js?v=0.2.1"></script>
-    <script defer src="listen.js?v=0.2.1"></script>
-    <script defer src="app.js?v=0.2.1"></script>
+    <link rel="stylesheet" href="style.css?v=0.2.2" />
+    <script defer src="eq.js?v=0.2.2"></script>
+    <script defer src="pack.js?v=0.2.2"></script>
+    <script defer src="template.js?v=0.2.2"></script>
+    <script defer src="tune.js?v=0.2.2"></script>
+    <script defer src="targets.js?v=0.2.2"></script>
+    <script defer src="engines.js?v=0.2.2"></script>
+    <script defer src="device.js?v=0.2.2"></script>
+    <script defer src="digikit.js?v=0.2.2"></script>
+    <script defer src="transfer.js?v=0.2.2"></script>
+    <script defer src="install.js?v=0.2.2"></script>
+    <script defer src="listen.js?v=0.2.2"></script>
+    <script defer src="app.js?v=0.2.2"></script>
   </head>
   <body>
     <a class="skip" href="#search">Skip to search</a>
     <header>
       <div class="wordmark">
         <pre aria-hidden="true">
-    _   _   _ _____ ___  _____ ___
-   / &#92; | | | |_   _/ _ &#92;| ____/ _ &#92;
-  / _ &#92;| | | | | || | | |  _|| | | |
- / ___ &#92; |_| | | || |_| | |__| |_| |
-/_/   &#92;_&#92;___/  |_| &#92;___/|_____&#92;__&#92;_&#92;</pre>
-        <span class="sr">AutoEQ</span>
+    _   _   _ _____ ___  ____ ___ ____ ___ _____ ___
+   / &#92; | | | |_   _/ _ &#92;|  _ &#92;_ _/ ___|_ _| ____/ _ &#92;
+  / _ &#92;| | | | | || | | | | | | | |  _ | ||  _|| | | |
+ / ___ &#92; |_| | | || |_| | |_| | | |_| || || |__| |_| |
+/_/   &#92;_&#92;___/  |_| &#92;___/|____/___&#92;____|___|_____&#92;__&#92;_&#92;</pre>
+        <span class="sr">AutoDigiEQ</span>
       </div>
       <div class="wrap bar">
         <nav>
@@ -51,7 +53,7 @@
         <h1>Choose your headphones</h1>
         <p>Fine-tune your sound, then install over USB on a Digitone II or Digitakt II running Digikit.</p>
       </div>
-      <noscript>Enable JavaScript to select a headset and build AutoEQ.</noscript>
+      <noscript>Enable JavaScript to select a headset and build AutoDigiEQ.</noscript>
       <div class="workspace">
         <section class="library panel" aria-label="Headphone library" id="library">
           <h2 class="legend">01 · Headphones</h2>
@@ -251,9 +253,10 @@
           headset or left for <b>Flat</b>. Change headphones by installing a new correction.
         </p>
         <p>
-          For full names, open <b>Settings → Digikit → Modules</b>, highlight AutoEQ and press
+          For full names, open <b>Settings → Digikit → Modules</b>, highlight <b>TAK-AUTOEQ</b> and press
           <b>Right → Settings</b>. Highlight a name with the arrows, then press <b>Yes</b>. The starred choice
-          becomes the default for new kits after restart.
+          becomes the default for new kits after restart. Earlier installs may show <b>AUTOEQ</b> or
+          <b>AUTOEQ-DN2</b>.
         </p>
         <p>
           Start with PRE at 0, AMT and MIX at 127, and LIM on. The correction affects the master output, including
@@ -264,14 +267,14 @@
     <footer>
       <div class="wrap foot">
         <div>
-          AutoEQ by tak · USB tools derived from
+          AutoDigiEQ by tak · USB tools derived from
           <a
             href="https://github.com/ElekLabs/digikit"
             title="digikit by Em D - https://github.com/ElekLabs/digikit"
             >digikit by Em D</a
           >
           ·
-          <a href="https://github.com/Cartasiane/autoeq-digikit">Source &amp; license</a>
+          <a href="https://github.com/Cartasiane/AutoDigiEQ">Source &amp; license</a>
         </div>
         <fieldset>
           <legend>Phosphor</legend>
@@ -283,7 +286,7 @@
 
     <dialog id="guideDialog" class="window" aria-labelledby="guide">
       <form method="dialog"><button aria-label="Close guide">×</button></form>
-      <h2 id="guide">Install AutoEQ</h2>
+      <h2 id="guide">Install AutoDigiEQ</h2>
       <p>
         For Digitone II 1.12 and Digitakt II 1.17 with Digikit already installed. Browser builds support Digikit
         0.17.1–0.17.x with existing system files and 0.20.x. No firmware is included.
@@ -297,12 +300,12 @@
           <b>Install via USB → Connect</b>. Allow MIDI with SysEx.
         </li>
         <li>
-          Review the device and correction. Save your current AutoEQ if offered. Choose <b>Install</b>. Leave USB
+          Review the device and correction. Save the previous module if offered. Choose <b>Install</b>. Leave USB
           connected until verification finishes.
         </li>
         <li>
-          Lower the volume, then choose <b>Load now</b>. To keep AutoEQ after restarting, select it in
-          <b>Settings → Digikit → Modules</b> and apply your selection.
+          Lower the volume, then choose <b>Load now</b>. To keep AutoDigiEQ after restarting, go to
+          <b>Settings → Digikit → Modules</b>, select <b>TAK-AUTOEQ</b> and apply.
         </li>
         <li>
           On <b>FUNC + FX → AEQ</b>, look for <b id="guideName"></b> above PROF. Check saved kits after replacing
@@ -313,14 +316,14 @@
         <summary>Install a downloaded file</summary>
         <p>
           Keep <b id="file"></b> intact. In desktop Digikit Workbench, use
-          <b>Transfer → Modules → Import .dkm / .dkmod</b>. Choose AutoEQ under Effects, then Install and Load. Use
-          a compiler matching your runtime.
+          <b>Transfer → Modules → Import .dkm / .dkmod</b>. Choose <b>tak/autoeq</b> under Effects, then Install
+          and Load. Use a compiler matching your runtime.
         </p>
       </details>
     </dialog>
     <dialog id="usb" class="window" aria-labelledby="usbTitle">
       <form method="dialog"><button id="usbClose" aria-label="Close installer">×</button></form>
-      <span class="micro">AutoEQ · USB MIDI</span>
+      <span class="micro">AutoDigiEQ · USB MIDI</span>
       <h2 id="usbTitle">Install via USB</h2>
       <div class="usbCard">
         <strong id="usbName"></strong>
@@ -338,12 +341,12 @@
           <dd id="writes"></dd>
         </dl>
         <p class="caution" id="replace" hidden></p>
-        <a id="backup" hidden>Download previous AutoEQ</a>
+        <a id="backup" hidden>Download previous module</a>
       </div>
       <progress id="usbProgress" max="1" value="0" aria-label="USB installation progress" hidden></progress>
       <p id="activateHelp" hidden>
-        To keep it active after a restart, select AutoEQ in <b>Settings → Digikit → Modules</b> and apply. Check
-        the name on <b>FUNC + FX → AEQ</b>.
+        To keep it active after a restart, select <b id="moduleEntry">TAK-AUTOEQ</b> in
+        <b>Settings → Digikit → Modules</b> and apply. Check the name on <b>FUNC + FX → AEQ</b>.
       </p>
       <div class="usbActions">
         <button class="button primary" id="connect">Connect</button>

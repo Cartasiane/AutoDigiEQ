@@ -26,7 +26,7 @@ test('DN2 browser session installs, verifies and loads on a disposable Digikit c
       ],
       selection: [],
     });
-    rt = await runtimeRig('dn2', 'AutoEQ', {
+    rt = await runtimeRig('dn2', 'AutoDigiEQ', {
       lifecycle: 'fresh',
       fresh: true,
       image: { kind: 'daemon', patchSet: 'sample-tracks' },
@@ -87,7 +87,7 @@ test('DN2 browser session installs, verifies and loads on a disposable Digikit c
       expect(loaded.map((m: any) => m.name)).toEqual(['tak/autoeq']);
       expect(loaded[0].faults).toBeFalsy();
       expect(loaded[0].effects[0].running).toBe(1);
-      await session.expectNoFault('USB AutoEQ');
+      await session.expectNoFault('USB AutoDigiEQ');
     } finally {
       await connection.close();
     }

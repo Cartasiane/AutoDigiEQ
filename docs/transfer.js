@@ -133,7 +133,7 @@ const Transfer = ((dk, device) => {
           : h.role === 2 && h.name === 'port' && device.hex(bytes.subarray(192, 200)) === info.fw_id),
       'The installed ' +
         dep.label +
-        ' is incompatible. Update the matching Digikit system files before installing AutoEQ.',
+        ' is incompatible. Update the matching Digikit system files before installing AutoDigiEQ.',
     );
   }
   async function fetchProvider(info, dep) {
@@ -155,7 +155,7 @@ const Transfer = ((dk, device) => {
     return bytes;
   }
   async function readFile(session, path, size) {
-    check(Number.isInteger(size) && size >= 160 && size <= 256 * 1024, 'Unexpected AutoEQ file size.');
+    check(Number.isInteger(size) && size >= 160 && size <= 256 * 1024, 'Unexpected AutoDigiEQ file size.');
     const data = new Uint8Array(size);
     for (let at = 0; at < size;) {
       const part = await session.read(path, at, Math.min(768, size - at));
@@ -171,7 +171,7 @@ const Transfer = ((dk, device) => {
   async function verify(session, path, expected) {
     check(
       (await session.verify(path)) === expected,
-      'The card did not verify ' + path + '. Leave AutoEQ unloaded and reconnect to check the file.',
+      'The card did not verify ' + path + '. Leave AutoDigiEQ unloaded and reconnect to check the file.',
     );
   }
   async function checkCopy(session, path, bytes) {
@@ -225,22 +225,22 @@ const Transfer = ((dk, device) => {
       const owned = h?.name === 'tak/autoeq' && h.role === 0;
       check(
         owned || !(f.path.toLowerCase() === target || /\/(?:tak-)?autoeq(?:-[a-z0-9]+)?\.dkm$/i.test(f.path)),
-        'An unrelated or unreadable file occupies an AutoEQ path. Move it before installing.',
+        'An unrelated or unreadable file occupies an AutoDigiEQ path. Move it before installing.',
       );
       if (!owned) continue;
-      check(!previous, 'Multiple copies of AutoEQ are on this card. Keep one copy and retry.');
+      check(!previous, 'Multiple copies of AutoDigiEQ are on this card. Keep one copy and retry.');
       check(
         h.size === f.size && /^modules\/(?:[\w.-]+\/)*[\w.-]+\.dkm$/i.test(f.path) && !f.path.includes('..'),
-        'Unexpected AutoEQ path or file size.',
+        'Unexpected AutoDigiEQ path or file size.',
       );
       check(
         h.version <= next.version,
-        'The instrument has a newer AutoEQ version. This installer will not downgrade it.',
+        'The instrument has a newer AutoDigiEQ version. This installer will not downgrade it.',
       );
       const data = await readFile(session, f.path, f.size);
       check(
         (await device.valid(data)) && dk.fileHashHex(data) === f.hash,
-        'Existing AutoEQ failed its integrity check. The original has been left in place.',
+        'Existing AutoDigiEQ failed its integrity check. The original has been left in place.',
       );
       await verify(session, f.path, f.hash);
       previous = { bytes: data, version: dk.fmtVersion(h.version), path: f.path };
@@ -248,7 +248,7 @@ const Transfer = ((dk, device) => {
     const active = (await session.modules()).find((m) => m.name === 'tak/autoeq');
     check(
       !active || previous,
-      'A live AutoEQ instance has no matching file on the card. Check the module list first.',
+      'A live AutoDigiEQ instance has no matching file on the card. Check the module list first.',
     );
     const path = previous?.path || target;
     const same = Boolean(previous && device.equal(previous.bytes, bytes));
@@ -275,7 +275,7 @@ const Transfer = ((dk, device) => {
     const live = (await session.modules()).find((m) => m.name === 'tak/autoeq');
     check(
       Boolean(live) === plan.active && live?.version === plan.activeVersion,
-      'The active AutoEQ module changed since review. Reconnect and review again.',
+      'The active AutoDigiEQ module changed since review. Reconnect and review again.',
     );
     check(
       id.identity === plan.identity &&
@@ -294,7 +294,7 @@ const Transfer = ((dk, device) => {
     }
     progress('Rechecking the instrument', 0);
     await recheck(session, plan);
-    if (!plan.same) writes.push({ label: 'AutoEQ', path: plan.path, bytes: plan.bytes });
+    if (!plan.same) writes.push({ label: 'AutoDigiEQ', path: plan.path, bytes: plan.bytes });
     let done = 0;
     for (const file of writes) {
       await session.put(file.path, file.bytes, (sent) =>
@@ -304,7 +304,7 @@ const Transfer = ((dk, device) => {
       progress('Verifying ' + file.label, done / plan.required);
       if (file.path !== plan.path) await verify(session, file.path, dk.fileHashHex(file.bytes));
     }
-    progress('Reading AutoEQ back', 1);
+    progress('Reading AutoDigiEQ back', 1);
     await checkCopy(session, plan.path, plan.bytes);
   }
   async function load(session, plan) {
@@ -315,7 +315,7 @@ const Transfer = ((dk, device) => {
     );
     await checkCopy(session, plan.path, plan.bytes);
     const active = (await session.modules()).find((m) => m.name === 'tak/autoeq');
-    check(dk.hasCap(info, active ? 'RELOAD' : 'LIVE'), 'Use the instrument’s Modules menu to activate AutoEQ.');
+    check(dk.hasCap(info, active ? 'RELOAD' : 'LIVE'), 'Use the instrument’s Modules menu to activate AutoDigiEQ.');
     const result = active ? await session.reloadAndWait(plan.path) : await session.loadAndWait(plan.path);
     check(
       result.result !== -12,
@@ -323,7 +323,7 @@ const Transfer = ((dk, device) => {
     );
     check(
       result.result === 0,
-      'Digikit could not activate AutoEQ (code ' +
+      'Digikit could not activate AutoDigiEQ (code ' +
         result.result +
         '). Check available FX slots and the Modules menu.',
     );
@@ -334,7 +334,7 @@ const Transfer = ((dk, device) => {
         !live.faults &&
         !live.guard_off &&
         live.effects?.[0]?.running === 1,
-      'AutoEQ is on the card, but the master effect did not report as running. Check the Modules menu.',
+      'AutoDigiEQ is on the card, but the master effect did not report as running. Check the Modules menu.',
     );
   }
   return { pairs, open, review, install, load, checkCopy, identify, providers };

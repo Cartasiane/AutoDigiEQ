@@ -1,4 +1,4 @@
-/* tak/autoeq: Master AutoEQ headphone calibration FX (13-band stereo biquad cascade).
+/* tak/autoeq: Master AutoDigiEQ headphone calibration FX (13-band stereo biquad cascade).
    Never rename module id (`tak/autoeq`) or effect id (`autoeq`). */
 #include <dk/core/module.h>
 #if __has_include(<dk/page/gen/page_consts.h>)
@@ -44,7 +44,7 @@ static void menu(dk_module_ctx *ctx, dk_ui_menu *m)
         dk_ui_menu_add_text(m, "USE PROF ON AEQ");
         return;
     }
-    dk_ui_menu_add_text(m, "NEW KITS AFTER RESTART");
+    dk_ui_menu_add_text(m, "AUTODIGIEQ / NEW KITS");
     for (int32_t i = 0; i < AUTOEQ_PROFILES; ++i) {
         const char *name = preset_rows[i] + (selected == i ? 0 : 2);
         dk_ui_menu_add_action(m, name, choose, m, i);
@@ -64,11 +64,11 @@ static int32_t init(dk_module_ctx *ctx)
         settings = 0;
     }
 
-    dk_fx *fx = dk_fx_add(ctx, DK_FX_ID_AUTOEQ, "AutoEQ", "AEQ");
+    dk_fx *fx = dk_fx_add(ctx, DK_FX_ID_AUTOEQ, "AutoDigiEQ", "AEQ");
     dk_fx_set_routes(fx, DK_ROUTE_MASTER, DK_ROUTE_MASTER);
     dk_fx_set_mix(fx, 127);
 
-    dk_page *p = dk_fx_add_page(fx, "AutoEQ", "AEQ");
+    dk_page *p = dk_fx_add_page(fx, "AutoDigiEQ", "AEQ");
     /* The FX service picks the nearest named frame on the same scale as the DSP. */
     dk_param *preset = dk_fx_page_add_param(p, "Headphone preset", "PROF", DK_PERCENT, 0.0f, 1.0f, (float)selected);
     dk_fx_param_set_glyph(preset, &preset_names);

@@ -239,6 +239,11 @@ test('source package is deterministic and includes only the chosen profile, tuni
   assert.deepEqual(bank[1].tuning, knobs);
   assert.equal(bank[1].preampDb, p.preamp);
   assert.match(files.get('src/module.c').toString(), /#define AUTOEQ_DEFAULT 1/);
+  assert.match(files.get('module.toml').toString(), /^name = "AutoDigiEQ"$/m);
+  assert.match(files.get('module.toml').toString(), /^id = "tak\/autoeq"$/m);
+  assert.match(files.get('package.toml').toString(), /^id = "tak\/autoeq"$/m);
+  assert.match(files.get('src/module.c').toString(), /"AutoDigiEQ", "AEQ"/);
+  assert.match(files.get('README.md').toString(), /cartasiane\.github\.io\/AutoDigiEQ\//);
   const table = files.get('src/dsp/profiles_gen.inc').toString();
   assert.equal(table, Pack.table(p));
   const words = [...table.matchAll(/= 0x([0-9a-f]{8});/g)].map((m) => Buffer.from(m[1], 'hex').readFloatBE());
@@ -265,7 +270,8 @@ test('SDK engines are incomplete until the model is chosen and only data and che
     const data = await Device.build(key, p);
     const h = Device.header(data);
     assert.equal(h.name, 'tak/autoeq');
-    assert.equal(h.version, 0x201);
+    assert.equal(h.version, 0x202);
+    assert.ok(Buffer.from(data).includes(Buffer.from('AutoDigiEQ\0')));
     assert.equal(h.runtime >>> 8, Number(key.slice(4)));
     assert.equal(await Device.valid(data), true);
     assert.equal(hash(Buffer.from(data).fill(0, 16, 48)), Device.hex(data.subarray(16, 48)));

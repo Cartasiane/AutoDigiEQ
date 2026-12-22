@@ -1,8 +1,16 @@
-# AutoEQ 0.2.1 validation
+# AutoDigiEQ 0.2.2 validation
 
-**Experimental.** This page records what was tested for the [headphone picker](https://cartasiane.github.io/autoeq-digikit/) and the `tak/autoeq` master effect. Results are specific to the versions, patches, test signals and profiles below.
+**Experimental.** This page records what was tested for the [headphone picker](https://cartasiane.github.io/AutoDigiEQ/) and the `tak/autoeq` master effect. Results are specific to the versions, patches, test signals and profiles below.
 
-## Physical Digitone II
+## Rename and upgrade checks
+
+0.2.2 changes the project name and effect title to AutoDigiEQ. The runtime ID `tak/autoeq`, effect ID `autoeq`, settings key `mode-v2` and tab `AEQ` remain unchanged. Both browser engines produced the same 40 modules as the SDK compilers. For each build the filter table, preset label and display pixels matched version 0.2.1 exactly. The DSP instructions are unchanged.
+
+Eight simulated upgrades from 0.2.1 covered two device models, two runtime families and two card paths. Each kept the existing file path and startup selection, offered the previous file and passed readback. The [stock Digikit 0.20.3](https://github.com/ElekLabs/digikit/blob/9c33cc93492d88b2f04f631b97a154506078e78a/sdk/decl/version.toml#L14) header and dependency checks accepted all 20 builds targeting that runtime family. Fresh in-memory installations with the published port and FX service files passed on both models.
+
+## Physical Digitone II · previous release
+
+The physical measurements below were taken with AutoEQ 0.2.1. AutoDigiEQ 0.2.2 has only been tested in software.
 
 Digitone II OS 1.12 with Digikit 0.17.3, an existing FX service and an existing port file. The browser connected with Web MIDI and SysEx, read the existing AutoEQ module, offered a matching backup, replaced it in place, verified the card contents, loaded the new module and checked the running FX row. After testing, the prior module bytes and active module list were restored and verified. The installer did not write firmware, boot selections or kits.
 
@@ -19,14 +27,14 @@ No capture overflows or AutoEQ faults were reported. The two channels carried th
 
 | Area | Coverage and results |
 | --- | --- |
-| Offline | 29 tests plus a fresh-card test using local copies of the four Digikit system files. Checked invalid inputs, filter stability and headroom, labels, links, fitting, deterministic packages, transfers and readback. |
+| Offline | 30 tests plus a fresh-card test using local copies of the four Digikit system files. Checked invalid inputs, filter stability and headroom, labels, links, fitting, deterministic packages, transfers and readback. |
 | Catalog and curves | All 8,850 catalog entries had unique IDs and paths, encodable panel names and a recommended target. Built all 540 combinations of 27 profiles and 20 curves. Three profiles used the labeled target-difference estimate. Maximum RMS fit error was 0.963 dB against the smoothed, limited correction. This is a fit metric, separate from DSP implementation accuracy. |
 | Chromium and WebKit | Checked initial empty selection, search, keyboard navigation, layouts down to 320 CSS pixels, target and tuning links, reset, provider outages, a simulated card replacement, backup, disconnect, load retry, repeated verification, MIDI errors, downloads and a local WAV. The A/B player sent no network requests. Offline rendering at 100 Hz, 1 kHz and 8 kHz matched the predicted gain within 0.000001 dB. The undriven channel stayed silent. |
 | Accessibility | Automated axe-core scans of 12 desktop and mobile states, including all four themes, the guide, target selection and installer, reported no violations in the rules checked. Manual screen-reader testing remains useful. |
 | Compilers | Ten source packages matched byte for byte across browsers. All 40 device builds from each browser matched independent native or WebAssembly builds across both instruments and both runtime families. Normal, customized, extreme and alternate-target tunings were also exercised in the DSP harness. |
 | USB sessions | Verified the SDK Web MIDI session on a disposable Digitone II emulator card with both link and SHARC modes. The tests cover review, install, file readback, a repeated review and a running FX row. In-memory card tests also cover duplicate modules, changed devices or files, wrong runtimes, incompatible dependencies, interrupted transfers, corrupt reads, load failures and active module changes. |
 | SHARC | Four packages passed 13 cases each. Checked selection at all 128 encoder positions and around the transition, 1,024 stress blocks per device, overloads, invalid values, limiting, amount ramps and channel isolation. Peak measured total cost was 4,735 instructions within the declared 5,500. At 20 test tones on the Digitone II rig the largest deviation from the imported float32 cascade was below 0.0036 dB. |
-| Full Digitone II emulator | Verified the name display, encoder A, the default list and persistence after reboot. For the published, custom and Optimum HiFi NDH 30 corrections, compared at least 28,224 stereo frames in each run against an independent float64 cascade driven by MIX bypass. Relative waveform RMS error stayed below 0.034%. Flat versus bypass was below 0.00002% with the quiet test signal. |
+| Full Digitone II emulator | Verified the name display, encoder A, the default list and persistence after reboot. In the 0.2.1 master audio tests, for the published, custom and Optimum HiFi NDH 30 corrections, compared at least 28,224 stereo frames in each run against an independent float64 cascade driven by MIX bypass. Relative waveform RMS error stayed below 0.034%. Flat versus bypass was below 0.00002% with the quiet test signal. |
 
 ### What a target means
 
@@ -52,7 +60,7 @@ Install Playwright with Chromium and WebKit in your development environment. Set
 out="$(mktemp -d)"
 mkdir "$out/web" "$out/20"
 SCREENSHOTS="$out/web" node checks/browser.cjs
-PUBLIC_URL=https://cartasiane.github.io/autoeq-digikit/ node checks/browser.cjs
+PUBLIC_URL=https://cartasiane.github.io/AutoDigiEQ/ node checks/browser.cjs
 ```
 
 Keep test downloads and private data outside this repository. Run `node tools/build.cjs` to refresh the source template after changes to the module or notices.
@@ -99,4 +107,4 @@ AEQ_DKM="$out/17/probe0-dn2.dkm" AEQ_PROFILE="$out/probe0.json" \
 - [ ] Exercise alternate targets, independent stereo signals, analog outputs, bypass transitions, high levels and limiter behavior under controlled monitoring conditions.
 - [ ] Run longer sessions with other master effects and check for clicks, dropouts, clipping and faults.
 
-[Send a report](https://github.com/Cartasiane/autoeq-digikit/issues/new/choose) with your device, OS, Digikit version and picker link. Keep firmware and personal files private.
+[Send a report](https://github.com/Cartasiane/AutoDigiEQ/issues/new/choose) with your device, OS, Digikit version and picker link. Keep firmware and personal files private.
