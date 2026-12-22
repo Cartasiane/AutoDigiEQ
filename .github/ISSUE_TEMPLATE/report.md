@@ -1,16 +1,16 @@
 ---
 name: AutoEQ test report
 about: Report an installation, preset selection or audio issue
-title: "[0.2.0] "
+title: "[0.2.1] "
 ---
 
 ### Setup
 
 - Instrument and OS
-- Digikit runtime and Workbench version
+- Digikit runtime and installation method
 - Browser and operating system, if relevant
 - AutoEQ version and preset link
-- Starter, studio bank or individual correction
+- Headphone model, measurement source and tuning
 - New or previously saved kit
 
 ### How to reproduce

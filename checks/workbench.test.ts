@@ -1,7 +1,7 @@
 // Exercise Workbench's actual package reader, Transfer list and compile-on-install path.
 // Keep the imported library in memory. No MIDI or hardware connection is made.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { test, vi } from 'vitest';
 import { memoryBlobStore } from '@digi/workbench-core/blob-store.ts';
@@ -70,6 +70,8 @@ test('Workbench imports a bank under Effects and compiles both instruments', asy
       assert.equal(headerInfo(headers, built)?.name, 'tak/autoeq');
       assert.ok(headers.of(built));
       assert.deepEqual(await library.read(device, file.path), built);
+      if (process.env.AEQ_BUILD_OUT)
+        writeFileSync(join(process.env.AEQ_BUILD_OUT, basename(name, '.dkmod') + '-' + device + '.dkm'), built);
       const v = new DataView(built.buffer, built.byteOffset, built.byteLength).getUint32(48);
       console.log(device, 'runtime floor', [v >>> 16, (v >>> 8) & 255, v & 255].join('.'), 'bytes', built.length);
     }

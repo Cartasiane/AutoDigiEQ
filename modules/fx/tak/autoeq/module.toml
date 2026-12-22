@@ -1,12 +1,12 @@
 [module]
 id = "tak/autoeq"
-version = "0.2.0"
+version = "0.2.1"
 name = "AutoEQ"
 category = "fx"
 type = "fx"
 author = "tak"
 status = "experimental"
-summary = "Choose a headphone preset by name. Ten stereo EQ bands, trim, blend and limiter."
+summary = "Your headphones and Flat. Headphone EQ with three tone controls, trim, blend and limiter."
 dynamic = true
 ports = ["dt2-1.17", "dn2-1.12"]
 requires = []
@@ -23,7 +23,7 @@ id = "autoeq"
 "machines.param_rows" = 0
 "machines.page_rows" = 0
 "core.arena" = 436
-"fx.cost" = 4800
+"fx.cost" = 5500
 "fx.param_rows" = 5
 "fx.send_rows" = 0
 
@@ -31,7 +31,7 @@ id = "autoeq"
 "machines.param_rows" = 0
 "machines.page_rows" = 0
 "core.arena" = 436
-"fx.cost" = 4800
+"fx.cost" = 5500
 "fx.param_rows" = 5
 "fx.send_rows" = 0
 

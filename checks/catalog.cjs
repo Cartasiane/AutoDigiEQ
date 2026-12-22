@@ -25,44 +25,79 @@ const sample = [
   'HiFiMan HE400se',
   'Sennheiser HD800S',
 ];
-async function get(url) {
+async function get(url, optional = false) {
   const response = await fetch(url, { signal: AbortSignal.timeout(20000), redirect: 'error' });
+  if (optional && response.status === 404) return null;
   assert.equal(response.status, 200, url);
   return response.text();
 }
 async function main() {
   const index = EQ.index(await get(EQ.base + 'INDEX.md'));
+  const T = require('../docs/targets.js'),
+    Tune = require('../docs/tune.js'),
+    Device = require('../docs/device.js');
+  const targets = T.parse(await get(T.url));
+  for (const q of targets) if (!q.curve) q.curve = T.csv(await get(q.url));
+  assert.equal(targets.length, 20);
   const all = [...EQ.studio, ...index];
-  assert.equal(all.length, 8851); // includes the local Flat slot
+  assert.equal(all.length, 8850);
   assert.equal(new Set(all.map((p) => p.id)).size, all.length);
   assert.equal(new Set(all.map((p) => p.path)).size, all.length);
-  for (const p of index) {
-    assert.match(p.id, /^extra-[a-z0-9-]+$/);
+  let recommended = 0;
+  for (const p of all) {
     assert.ok(EQ.resultURL(p).startsWith(EQ.base));
-    for (const original of [EQ.studio, EQ.starter]) {
-      const bank = [...original];
-      bank[1] = p;
-      Pack.names(bank);
-      assert.equal(new Set(bank.map((v) => v.menu)).size, 8, p.id);
-      assert.equal(new Set(bank.map((v) => v.label.join(''))).size, 8, p.id);
-    }
+    assert.ok(T.measurementURL(p).endsWith('.csv'));
+    Pack.names(p);
+    const choices = T.choices(targets, p);
+    if (choices.some((q) => q.group === 'Recommended by AutoEq')) recommended++;
   }
-  console.log('Catalog display and link checks passed for', index.length, 'additional profiles.');
-  const tested = new Set();
-  for (const query of sample) {
-    const p = EQ.search(index, query)[0];
-    assert.ok(p, query);
-    assert.ok(!tested.has(p.id));
-    tested.add(p.id);
-    const profile = EQ.parse(await get(EQ.resultURL(p)));
-    const bank = [...EQ.starter];
-    bank[1] = { ...p, ...profile };
-    const result = await Pack.build(template, bank, 1);
+  console.log(
+    'Catalog verified',
+    all.length,
+    'measurements,',
+    recommended,
+    'with rig recommendation,',
+    targets.length,
+    'targets',
+  );
+  assert.equal(recommended, all.length);
+  const selections = [...EQ.studio, ...sample.map((query) => EQ.search(index, query)[0])];
+  assert.equal(new Set(selections.map((p) => p.id)).size, selections.length);
+  let n = 0,
+    worst = 0,
+    refused = 0;
+  for (const p of selections) {
+    const source = { ...p, ...EQ.parse(await get(EQ.resultURL(p))) };
+    const csv = await get(T.measurementURL(p), true);
+    const measurement = csv ? T.csv(csv) : null;
+    if (!csv) console.log('Relative fit', p.id);
+    const recommended = T.choices(targets, p).find((t) => t.group === 'Recommended by AutoEq');
+    const result = await Pack.build(template, Tune.apply(source));
     assert.ok(result.size > 50000);
+    for (const item of T.choices(targets, p)) {
+      let fit;
+      try {
+        fit = T.fit(source, measurement, item, recommended);
+      } catch (e) {
+        if (!/poor match|too much boost/.test(e.message)) throw e;
+        console.log('Refused', p.id, item.id, e.message);
+        refused++;
+        continue;
+      }
+      const tuned = Tune.apply({ ...source, ...fit }, { bass: 2, mids: -1, treble: 1, strength: 92 });
+      assert.ok(tuned.preamp + tuned.boost <= -0.999);
+      assert.ok(await Device.valid(await Device.build(n % 2 ? 'dn2-17' : 'dt2-20', tuned)));
+      worst = Math.max(worst, fit.target.fitRmsDb);
+      n++;
+    }
     console.log('Built', p.id);
   }
+  console.log('Fitted', n, 'rejected', refused, 'worst fit RMS', worst);
+  assert.equal(refused, 0);
+  assert.equal(n, 540);
+  assert.ok(worst < 1.1);
 }
-main().catch((err) => {
-  console.error(err);
+main().catch((e) => {
+  console.error(e);
   process.exitCode = 1;
 });

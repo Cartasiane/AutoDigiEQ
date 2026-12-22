@@ -21,12 +21,12 @@ int32_t dk_settings_open(dk_module_ctx *ctx, dk_settings **out) {
     return unavailable == 2 ? DK_E_MISSING : DK_OK;
 }
 int32_t dk_settings_get(dk_settings *s, const char *k, void *v, uint32_t cap) {
-    assert(s == HANDLE(dk_settings, 1) && !strcmp(k, "preset-v1") && cap == 1);
+    assert(s == HANDLE(dk_settings, 1) && !strcmp(k, "mode-v2") && cap == 1);
     if (read_result == 1) *(uint8_t *)v = stored;
     return read_result;
 }
 int32_t dk_settings_put(dk_settings *s, const char *k, const void *v, uint32_t n) {
-    assert(s == HANDLE(dk_settings, 1) && !strcmp(k, "preset-v1") && n == 1);
+    assert(s == HANDLE(dk_settings, 1) && !strcmp(k, "mode-v2") && n == 1);
     writes++;
     if (write_result == DK_OK) {
         stored = *(const uint8_t *)v;
@@ -70,19 +70,19 @@ dk_param *dk_fx_page_add_param(dk_page *p, const char *name, const char *abbr, u
     const char *shorts[] = {"PROF","PRE","AMT","LIM"};
     assert(knob < 4 && !strcmp(abbr, shorts[knob]));
     assert(lo <= def && def <= hi);
-    if (knob++ == 0) { assert(lo == 0 && hi == 7); start = (int)def; }
+    if (knob++ == 0) { assert(lo == 0 && hi == 1); start = (int)def; }
     return HANDLE(dk_param, 4);
 }
 void dk_fx_param_set_glyph(dk_param *p, const dk_glyph *g) {
     assert(knob == 1 && g->w <= 26 && g->h <= 17 && g->frame_count == AUTOEQ_PROFILES);
     for (int raw = 0; raw <= 32512; raw++)
-        assert(dk_glyph_frame_at(g, raw, 0, 32512) == (unsigned)(raw * 7 + 16256) / 32512);
+        assert(dk_glyph_frame_at(g, raw, 0, 32512) == (unsigned)(raw + 16256) / 32512);
 }
 static void boot(int expected) {
     knob = 0;
     assert(dk_module.init(NULL) == DK_OK && knob == 4 && start == expected);
     dk_ui_menu_refresh(HANDLE(dk_ui_menu, 5));
-    assert(count == (unavailable ? 0 : 8));
+    assert(count == (unavailable ? 0 : 2));
     assert(last == (unavailable ? -1 : expected));
 }
 int main(int argc, char **argv) {
@@ -90,19 +90,19 @@ int main(int argc, char **argv) {
     int initial = atoi(argv[1]);
     read_result = DK_E_SET_NOKEY;
     boot(initial);
-    for (int i = 0; i < 8; ++i) {
+    for (int i = 0; i < 2; ++i) {
         actions[i](context, i);
         assert(stored == i && last == i && notice == 1);
         boot(i);
     }
     choose(context, -1);
-    choose(context, 8);
-    assert(writes == 8);
+    choose(context, 2);
+    assert(writes == 2);
     write_result = DK_E_SET_FULL;
     actions[0](context, 0);
-    assert(last == 7 && stored == 7 && notice == -1);
-    boot(7);
-    for (int i = 8; i <= 255; i++) { stored = i; boot(initial); }
+    assert(last == 1 && stored == 1 && notice == -1);
+    boot(1);
+    for (int i = 2; i <= 255; i++) { stored = i; boot(initial); }
     read_result = 0;
     boot(initial);
     read_result = DK_E_SET_OFF;

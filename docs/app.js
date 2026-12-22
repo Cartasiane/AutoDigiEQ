@@ -10,31 +10,36 @@ let extras = [],
   limit = 15;
 let selected,
   generation = 0;
-const selectedFromHash = () => [...presets, ...extras].find((p) => p.id === location.hash.slice(1));
-
-// Magnitude of each float32 biquad at 48 kHz. Plot the correction separately
-// from the profile's constant preamp, which is shown below the graph.
-function correction(profile, hz) {
-  const w = (2 * Math.PI * hz) / EQ.rate;
-  const magnitude = (a, b, c) =>
-    Math.hypot(a + b * Math.cos(w) + c * Math.cos(2 * w), b * Math.sin(w) + c * Math.sin(2 * w));
-  return profile.bands.reduce(
-    (db, [a, b, c, d, e]) => db + 20 * Math.log10(magnitude(a, b, c) / magnitude(1, d, e)),
-    0,
-  );
+let adjusted, baseCurve;
+function fromURL() {
+  try {
+    return Tune.decode(location.hash);
+  } catch {
+    return { id: '', values: Tune.defaults };
+  }
 }
-
+const selectedFromHash = () => {
+  const { id } = fromURL();
+  return presets.find((p) => p.id === id) || extras.find((p) => p.id === id);
+};
+const customized = () => adjusted && Tune.key(adjusted.tuning) !== Tune.key(Tune.defaults);
 function draw() {
   const svg = $('curve');
   const width = Math.round(svg.clientWidth);
-  if (!width || !selected?.bands) return;
+  if (!width || !adjusted?.bands) return;
   const height = svg.clientHeight || 170;
   const left = 32,
     right = width - 17,
     bottom = height - 24;
   const x = (f) => left + (Math.log10(f / 20) * (right - left)) / 3;
-  const values = Array.from({ length: 401 }, (_, i) => correction(selected, 20 * 1000 ** (i / 400)));
-  const scale = Math.max(3, Math.ceil(Math.max(...values.map(Math.abs)) / 3));
+  const values = Array.from({ length: 401 }, (_, i) => {
+    const hz = 20 * 1000 ** (i / 400);
+    return showReference
+      ? Targets.at(reference.curve, hz) - Targets.at(reference.curve, 1000)
+      : Tune.db(adjusted.bands, hz);
+  });
+  const original = !showReference && (customized() || reference) ? baseCurve : [];
+  const scale = Math.max(3, Math.ceil(Math.max(...values.map(Math.abs), ...original.map(Math.abs)) / 3));
   const y = (gain) => 6 + ((scale * 3 - gain) * (bottom - 6)) / (scale * 6);
   svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
   svg.replaceChildren();
@@ -54,11 +59,20 @@ function draw() {
     if (width < 415 && [50, 200, 2000, 10000].includes(f)) continue;
     add('text', { x: x(f), y: height - 5, 'text-anchor': 'middle' }, f < 1000 ? f : f / 1000 + 'k');
   }
-  const points = Array.from({ length: 401 }, (_, i) => {
-    const hz = 20 * 1000 ** (i / 400);
-    return x(hz).toFixed(2) + ',' + y(values[i]).toFixed(2);
-  });
-  const path = 'M' + points.join(' L');
+  const points = (values) =>
+    Array.from({ length: 401 }, (_, i) => {
+      const hz = 20 * 1000 ** (i / 400);
+      return x(hz).toFixed(2) + ',' + y(values[i]).toFixed(2);
+    });
+  if (original.length)
+    add('path', {
+      d: 'M' + points(original).join(' L'),
+      fill: 'none',
+      stroke: 'var(--muted)',
+      'stroke-dasharray': '3 4',
+      'stroke-width': 1.5,
+    });
+  const path = 'M' + points(values).join(' L');
   add('path', { d: path + ' L' + right + ',' + y(0) + ' H' + left + ' Z', fill: 'var(--accent)', opacity: 0.12 });
   add('path', { d: path, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 2.5, 'stroke-linejoin': 'round' });
 }
@@ -79,13 +93,15 @@ function filter() {
 }
 function displaySelection(visible) {
   $('selection').hidden = !visible;
-  $('prompt').hidden = visible;
-  $('prompt').textContent = 'Choose a matching preset to see your download.';
+  $('welcome').hidden = visible;
+  if (!visible) Listen.pause();
+  $('prompt').textContent = 'Choose a model to begin';
   if (visible) draw();
 }
 function showDetail(active) {
   document.body.classList.toggle('picked', active);
   if (active) draw();
+  else Listen.pause();
   if (!mobile.matches) return;
   if (active) $('detail').focus({ preventScroll: true });
   else $('search').focus({ preventScroll: true });
@@ -98,12 +114,12 @@ async function fetchText(url) {
     referrerPolicy: 'no-referrer',
     signal: AbortSignal.timeout(15000),
   });
-  if (!response.ok) throw Error('Source unavailable');
+  if (!response.ok) throw Object.assign(Error('Source unavailable'), { status: response.status });
   return response.text();
 }
 const pending = new Map();
 async function load(p) {
-  if (p.bands) return p;
+  if (p.filters) return p;
   if (!pending.has(p))
     pending.set(
       p,
@@ -114,31 +130,226 @@ async function load(p) {
     );
   return pending.get(p);
 }
-function plan() {
-  const bank = [...($('studio').checked ? presets : EQ.starter)];
-  let slot = presets.indexOf(selected);
-  if (slot < 0) slot = 1;
-  bank[slot] = selected;
-  return { bank, slot };
+// Target selection stays independent of the published correction. A failed
+// reference fetch never silently substitutes a different correction.
+const fetched = new Map();
+function cached(url, convert) {
+  if (!fetched.has(url))
+    fetched.set(
+      url,
+      fetchText(url)
+        .then(convert)
+        .catch((error) => {
+          fetched.delete(url);
+          throw error;
+        }),
+    );
+  return fetched.get(url);
 }
-function describe() {
-  const { bank, slot } = plan();
-  $('bank').replaceChildren(
-    ...bank.map((p, i) => {
-      const li = document.createElement('li');
-      li.textContent = title(p) + (i === slot ? ' · default' : '');
-      return li;
-    }),
+let choices = [],
+  basis,
+  reference,
+  showReference = false;
+function targetInfo(message = '', warning = false) {
+  $('targetNote').textContent = message;
+  $('targetNote').hidden = !message;
+  $('targetNote').classList.toggle('caution', warning);
+}
+function showGraph() {
+  $('viewTarget').hidden = !reference;
+  $('viewTarget').textContent = showReference ? 'View correction' : 'View target';
+  $('graphLabel').textContent = showReference ? 'Target / dB' : 'Correction / dB';
+  $('originalKey').hidden = showReference || (!reference && !customized());
+  $('curve').setAttribute(
+    'aria-label',
+    showReference
+      ? 'Reference target relative to 1 kilohertz, ' + reference.label
+      : 'EQ correction from 20 hertz to 20 kilohertz before preamp trim',
   );
-  $('summary').textContent = 'New kit default · ' + title(selected);
+  draw();
 }
+$('viewTarget').onclick = () => {
+  showReference = !showReference;
+  showGraph();
+};
+function targetOptions() {
+  const select = $('target');
+  select.replaceChildren(new Option('Published AutoEq correction', ''));
+  for (const name of [
+    'Recommended by AutoEq',
+    'Compatible with this measurement',
+    'More AutoEq references',
+    'Reference',
+    'Other rigs and headphone types',
+  ]) {
+    const group = document.createElement('optgroup');
+    group.label = name;
+    for (const item of choices.filter((x) => x.group === name)) group.append(new Option(item.label, item.id));
+    if (group.children.length) select.append(group);
+  }
+}
+async function prepareTargets(p, token, link) {
+  try {
+    const catalog = await cached(Targets.url, Targets.parse);
+    if (token !== generation) return;
+    choices = Targets.choices(catalog, p);
+    targetOptions();
+    $('target').disabled = false;
+    $('retryTargets').hidden = true;
+    targetInfo();
+    if (link.target) await changeTarget(link.target, link.values, false);
+  } catch {
+    if (token !== generation) return;
+    $('retryTargets').hidden = false;
+    if (link.target) {
+      $('loading').textContent = 'The linked target could not load. Retry or choose the published correction.';
+      $('target').replaceChildren(
+        new Option('Choose target…', 'unavailable'),
+        new Option('Published AutoEq correction', ''),
+      );
+      $('target').disabled = false;
+    } else targetInfo('Additional targets are offline. The published correction is ready.');
+  }
+}
+async function changeTarget(id, values, updateURL = true) {
+  const token = ++generation;
+  const p = selected;
+  if (!p?.filters) return;
+  Listen.pause();
+  basis = adjusted = reference = undefined;
+  showReference = false;
+  clearStatus();
+  enable(false);
+  $('plot').hidden = true;
+  $('loading').hidden = false;
+  $('loading').textContent = 'Fitting the target to your headset…';
+  $('retry').hidden = true;
+  targetInfo();
+  const item = choices.find((x) => x.id === id);
+  $('target').value = id;
+  if (updateURL) history.replaceState(null, '', '#' + Tune.fragment(p, values, id));
+  try {
+    if (id) {
+      if (!item) throw Error('This target is unavailable. Choose another curve.');
+      const [measurement, curve] = await Promise.all([
+        cached(Targets.measurementURL(p), Targets.csv).catch((e) => {
+          if (e.status === 404) return null;
+          throw e;
+        }),
+        item.curve || cached(item.url, Targets.csv),
+      ]);
+      if (token !== generation) return;
+      reference = { ...item, curve };
+      const result = Targets.fit(
+        p,
+        measurement,
+        reference,
+        choices.find((x) => x.group === 'Recommended by AutoEq'),
+      );
+      basis = { ...p, ...result };
+      const hint = item.mismatch
+        ? 'Different rig or headphone type. Check the match. '
+        : item.id === 'flat-target'
+          ? 'Flat is a measurement target. It still applies EQ. '
+          : '';
+      targetInfo(
+        hint +
+          (measurement ? 'Local 10-band fit' : 'Estimated from the published EQ and target difference') +
+          ' · ' +
+          result.target.fitRmsDb.toFixed(2) +
+          ' dB RMS fit error.',
+        item.mismatch,
+      );
+    } else basis = p;
+    baseCurve = Array.from({ length: 401 }, (_, i) => Tune.db(p.bands, 20 * 1000 ** (i / 400)));
+    $('loading').hidden = true;
+    $('plot').hidden = false;
+    setTuning(values, false);
+  } catch (error) {
+    if (token !== generation) return;
+    $('loading').textContent = /^This (target|fit)/.test(error.message)
+      ? error.message
+      : 'Could not load the target or measurement. Retry or choose another curve.';
+    $('retry').hidden = false;
+  }
+}
+$('target').onchange = () => {
+  const link = fromURL();
+  changeTarget($('target').value, adjusted?.tuning || link.values);
+};
+$('retryTargets').onclick = () => select(selected, false);
+
 function filename() {
-  return 'autoeq-' + template.version + '-' + selected.id.replace(/^extra-/, '') + '.dkmod';
+  return (
+    'autoeq-' +
+    template.version +
+    '-' +
+    selected.id.replace(/^extra-/, '') +
+    (adjusted?.target ? '-' + adjusted.target.id : '') +
+    (customized() ? '-custom' : '') +
+    '.dkmod'
+  );
 }
+function enable(ready) {
+  for (const id of ['download', 'install', 'share', 'play']) $(id).disabled = !ready;
+  if (!ready) Listen.update(undefined);
+}
+function clearStatus() {
+  $('status').textContent = '';
+  $('url').hidden = $('next').hidden = true;
+}
+function tune(updateURL = true) {
+  if (!basis?.bands || $('plot').hidden) return;
+  const values = {};
+  clearStatus();
+  for (const id of Tune.controls) {
+    const n = $(id).valueAsNumber;
+    values[id] = n;
+    const label = id === 'strength' ? n + '%' : (n > 0 ? '+' : '') + n + ' dB';
+    $(id + 'Value').textContent = label;
+    $(id).setAttribute('aria-valuetext', label);
+    $(id).style.setProperty('--amount', (100 * (n - Number($(id).min))) / ($(id).max - $(id).min) + '%');
+  }
+  try {
+    adjusted = Tune.apply(basis, values);
+    $('tuningIssue').hidden = true;
+    $('gain').textContent = adjusted.preamp.toFixed(1) + ' dB';
+    $('trimNote').textContent =
+      adjusted.preamp === 0 ? 'Unity gain' : (-adjusted.preamp - adjusted.boost).toFixed(1) + ' dB headroom';
+    $('reset').disabled = !customized() && !reference;
+    enable(true);
+    if (updateURL) history.replaceState(null, '', '#' + Tune.fragment(adjusted, values));
+    Listen.update(adjusted);
+    showGraph();
+  } catch (e) {
+    adjusted = undefined;
+    enable(false);
+    $('tuningIssue').textContent = e.message;
+    $('tuningIssue').hidden = false;
+    $('curve').replaceChildren();
+    $('gain').textContent = '—';
+    $('trimNote').textContent = '';
+    $('reset').disabled = false;
+    Listen.pause();
+  }
+}
+function setTuning(values, updateURL) {
+  for (const name of Tune.controls) $(name).value = values[name];
+  tune(updateURL);
+}
+for (const name of Tune.controls) $(name).oninput = () => tune();
+$('reset').onclick = () => (reference ? changeTarget('', Tune.defaults) : setTuning(Tune.defaults, true));
 async function select(p, navigate = true) {
   clearTimeout(searchTimer);
   const token = ++generation;
+  adjusted = undefined;
+  Listen.pause();
   selected = p;
+  basis = reference = undefined;
+  choices = [];
+  targetOptions();
+  $('targetField').hidden = $('retryTargets').hidden = $('target').disabled = true;
+  targetInfo();
   if (navigate && selectedFromHash() !== p) history.pushState(null, '', '#' + p.id);
   const radio = $('radio-' + p.id);
   if (radio) {
@@ -156,27 +367,28 @@ async function select(p, navigate = true) {
   $('model').textContent = p.name;
   $('variant').textContent = p.variant;
   $('screen').textContent = p.label.join('\n');
-  $('source').textContent = p.path ? 'AutoEq' : 'original starter tones';
-  $('source').href = p.path ? EQ.resultURL(p) : 'https://github.com/Cartasiane/autoeq-digikit';
+  $('source').textContent = 'AutoEq · ' + p.variant;
+  $('source').href = EQ.resultURL(p);
   $('loading').hidden = false;
   $('loading').textContent = 'Loading correction…';
   $('plot').hidden = true;
   $('retry').hidden = true;
-  $('download').disabled = true;
-  $('studio').disabled = false;
-  $('next').hidden = true;
-  $('status').textContent = '';
-  $('url').hidden = true;
-  describe();
+  enable(false);
+  clearStatus();
   try {
     await load(p);
     if (token !== generation) return;
-    $('loading').hidden = true;
-    $('plot').hidden = false;
-    $('gain').textContent = p.preamp.toFixed(1) + ' dB';
-    $('rate').textContent = EQ.rate / 1000 + ' kHz';
-    $('download').disabled = false;
-    draw();
+    const link = selectedFromHash() === p ? fromURL() : { values: Tune.defaults };
+    $('targetField').hidden = false;
+    if (!link.target) {
+      basis = p;
+      showReference = false;
+      baseCurve = Array.from({ length: 401 }, (_, i) => Tune.db(p.bands, 20 * 1000 ** (i / 400)));
+      $('loading').hidden = true;
+      $('plot').hidden = false;
+      setTuning(link.values, false);
+    } else $('loading').textContent = 'Loading your linked target…';
+    await prepareTargets(p, token, link);
   } catch {
     if (token !== generation) return;
     $('loading').textContent =
@@ -185,17 +397,20 @@ async function select(p, navigate = true) {
   }
 }
 
+$('install').onclick = () => {
+  if (!adjusted || $('selection').hidden) return;
+  Listen.pause();
+  Installer.show(adjusted);
+};
 $('download').onclick = async () => {
-  const token = generation;
-  const { bank, slot } = plan();
+  const chosen = adjusted;
+  if (!chosen || $('selection').hidden) return;
   $('download').disabled = true;
-  $('studio').disabled = true;
   $('next').hidden = true;
-  $('status').textContent = 'Preparing your bank…';
+  $('status').textContent = 'Building your headset correction…';
   try {
-    await Promise.all(bank.map(load));
-    const file = await Pack.build(template, bank, slot);
-    if (token !== generation || $('selection').hidden) return;
+    const file = await Pack.build(template, chosen);
+    if (adjusted !== chosen || $('selection').hidden) return;
     const link = document.createElement('a');
     link.download = filename();
     link.href = URL.createObjectURL(file);
@@ -204,23 +419,13 @@ $('download').onclick = async () => {
     link.remove();
     setTimeout(() => URL.revokeObjectURL(link.href), 60000);
     $('next').hidden = false;
-    $('status').textContent = 'File ready. Open Transfer → Modules in desktop Workbench.';
+    $('status').textContent = 'Your .dkmod is ready.';
   } catch {
-    if (token === generation)
-      $('status').textContent = $('studio').checked
-        ? 'Could not build the bank. Try again with other studio headphones unchecked.'
-        : 'Could not build this mod. Try a different preset or download the starter.';
+    if (adjusted === chosen)
+      $('status').textContent = 'Could not build the file. Retry or choose a different measurement.';
   } finally {
-    if (token === generation) {
-      $('download').disabled = false;
-      $('studio').disabled = false;
-    }
+    if (adjusted === chosen) $('download').disabled = false;
   }
-};
-$('studio').onchange = () => {
-  describe();
-  $('next').hidden = true;
-  $('status').textContent = '';
 };
 $('retry').onclick = () => select(selected);
 async function expand() {
@@ -239,13 +444,13 @@ async function loadCatalog() {
   try {
     if (!extras.length) extras = EQ.index(await fetchText(EQ.base + 'INDEX.md'));
     full = true;
-    $('all').textContent = 'Show studio bank only';
-    $('catalogStatus').textContent = (presets.length + extras.length - 1).toLocaleString() + ' profiles';
+    $('all').textContent = 'Show popular models';
+    $('catalogStatus').textContent = (presets.length + extras.length).toLocaleString() + ' profiles';
     filter();
     return true;
   } catch {
-    $('catalogStatus').textContent = 'Index unavailable. Retry or use the studio list.';
-    $('emptyHint').textContent = 'Try the studio list or retry when online.';
+    $('catalogStatus').textContent = 'Index unavailable. Retry or use the popular models.';
+    $('emptyHint').textContent = 'Try the popular models or retry when online.';
     return false;
   } finally {
     $('all').disabled = false;
@@ -254,7 +459,7 @@ async function loadCatalog() {
 $('all').onclick = async () => {
   if (full) {
     full = false;
-    $('all').textContent = 'Search the full AutoEq catalog';
+    $('all').textContent = 'Browse all 8,850 profiles';
     $('catalogStatus').textContent = '';
     $('search').value = '';
     limit = 15;
@@ -302,7 +507,8 @@ function rowFor(p) {
 $('search').oninput = () => {
   clearTimeout(searchTimer);
   limit = 15;
-  if (!filter() && !full && $('search').value.trim().length > 1) {
+  filter();
+  if (!full && $('search').value.trim().length > 1) {
     $('emptyHint').textContent = 'Looking in the full AutoEq catalog…';
     searchTimer = setTimeout(expand, 250);
   }
@@ -322,29 +528,25 @@ $('clear').onclick = () => {
   filter();
   $('search').focus();
 };
-$('flat').onclick = () => {
-  $('search').value = '';
-  filter();
-  $('radio-flat').click();
-};
 $('change').onclick = () => showDetail(false);
 $('next').onclick = $('help').onclick = () => {
   const chosen =
     selected && !$('selection').hidden && (!mobile.matches || document.body.classList.contains('picked'));
   $('file').textContent = chosen ? filename() : 'the .dkmod file';
   $('guideName').textContent = chosen ? selected.label.join(' ') : 'your preset name';
-  document.querySelector('dialog').showModal();
+  $('manual').open = Boolean(chosen && !$('next').hidden);
+  $('guideDialog').showModal();
 };
 $('share').onclick = async () => {
   const link = new URL(location.href);
-  link.hash = selected.id;
+  link.hash = Tune.fragment(adjusted, adjusted.tuning);
   if (link.protocol === 'file:') {
     $('status').textContent = 'Use the public picker to copy a link to this model.';
     return;
   }
   try {
     await navigator.clipboard.writeText(link.href);
-    $('status').textContent = 'Preset link copied.';
+    $('status').textContent = 'Headset and tuning link copied.';
   } catch {
     $('url').hidden = false;
     $('url').value = link.href;
@@ -354,7 +556,15 @@ $('share').onclick = async () => {
 };
 async function route() {
   const hash = location.hash;
-  if (selected && selectedFromHash() === selected && !$('selection').hidden) return;
+  if (
+    selected &&
+    selectedFromHash() === selected &&
+    !$('selection').hidden &&
+    adjusted &&
+    adjusted.target?.id === fromURL().target &&
+    Tune.key(adjusted.tuning) === Tune.key(fromURL().values)
+  )
+    return;
   ++generation;
   $('search').value = '';
   limit = 15;
@@ -382,9 +592,13 @@ async function route() {
     if (index < 0) $('search').value = p.name.split('(')[0];
     limit = Math.max(limit, 1 + EQ.search([...presets, ...extras], $('search').value).indexOf(p));
   }
-  selected = p || presets[0];
+  selected = p;
   filter();
-  select(selected, false);
+  if (selected) select(selected, false);
+  else {
+    adjusted = undefined;
+    enable(false);
+  }
   showDetail(Boolean(p));
 }
 window.addEventListener('hashchange', route);

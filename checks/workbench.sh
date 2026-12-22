@@ -17,7 +17,7 @@ export default defineConfig({
   test:{include:['workbench.test.ts'],maxWorkers:1,testTimeout:180000}
 });
 CONFIG
-if [ "$#" -eq 0 ]; then set -- "$here/../docs/downloads/autoeq-starter.dkmod"; fi
+: "${1:?Supply a headset .dkmod package}"
 for file in "$@"; do
   echo "Testing $(basename "$file")"
   export AEQ_FILE="$(cd "$(dirname "$file")" && pwd)/$(basename "$file")"

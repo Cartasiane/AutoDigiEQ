@@ -1,80 +1,102 @@
-# AutoEQ 0.2.0 validation
+# AutoEQ 0.2.1 validation
 
-Experimental. These checks cover the software, the DSP simulations and a Digitone II emulator. They do not certify hardware performance, subjective tuning or the accuracy of upstream measurements.
+**Experimental.** This page records what was tested for the [headphone picker](https://cartasiane.github.io/autoeq-digikit/) and the `tak/autoeq` master effect. Results are specific to the versions, patches, test signals and profiles below.
 
-## Prerelease results
+## Physical Digitone II
 
-| Check | Observed result |
+Digitone II OS 1.12 with Digikit 0.17.3, an existing FX service and an existing port file. The browser connected with Web MIDI and SysEx, read the existing AutoEQ module, offered a matching backup, replaced it in place, verified the card contents, loaded the new module and checked the running FX row. After testing, the prior module bytes and active module list were restored and verified. The installer did not write firmware, boot selections or kits.
+
+For the audio comparison the instrument generated quiet MIDI notes on a scratch project. The recording input was the stereo USB MAIN return at 48 kHz. No computer audio output or microphone was used. Each test compared a baseline recording, a recording with AutoEQ loaded and a repeat baseline after unloading it. An independent calculation applied the compiled cascade and preamp to the baseline spectrum. The error below is the largest absolute difference between measured and predicted **overall RMS level change per note**, across both channels.
+
+| Neumann NDH 30 · oratory1990 | Notes | Fundamental range | Largest level error | Largest repeat baseline change |
+| --- | ---: | ---: | ---: | ---: |
+| Published correction | 8 | 65.6 Hz–1.76 kHz | <0.025 dB | <0.024 dB |
+| Bass +3 dB, mids −1 dB, treble +2 dB, correction 85% | 14 | 32.6 Hz–12.54 kHz | <0.034 dB | <0.034 dB |
+
+No capture overflows or AutoEQ faults were reported. The two channels carried the same test signal. These level checks do not establish continuous frequency response, stereo separation, acoustic performance of the headphones, analog output quality or behavior at high levels. The alternate target optimizer was added after the hardware runs and was checked separately in software.
+
+## Software checks
+
+| Area | Coverage and results |
 | --- | --- |
-| Offline builder | 9 checks passed, including 7,290 filter combinations, invalid input, ZIP contents, CRCs, manifest hashes and deterministic regeneration |
-| Chromium and WebKit | All eight quick choices and one additional model generated identical files across engines. Keyboard selection, history links, missing data, retry, offline Flat and layouts from 320 to 1360 px checked. The download action fits at 1280 × 720. |
-| Catalog | All 8,850 measurement entries in the pinned index were accounted for. Menu and glyph labels checked in both bank layouts for all 8,843 additional entries. Built a sample of 20 extra profiles. Profile contents were sampled. |
-| Studio math | Seven downloaded profiles matched an independent Python conversion at all 357 float32 words, including the preamps. |
-| Native tools | Imported the starter, all eight quick choices and the HD 800 S individual bank with Patchkit. All ten passed Clang AddressSanitizer and UndefinedBehaviorSanitizer menu checks, including all 32,513 raw encoder positions, all saved bytes, failed writes and missing services. Both instruments packed successfully. |
-| Desktop Workbench library | All ten packages appeared under Effects and compiled for both devices. Exercised the real library, package reader and WebAssembly compiler with an in-memory imported folder and worker transport. The published compiler produced packages with runtime floor 0.20.0. No instrument transfer was made. |
-| DSP | 19 checks per bank passed for three representative banks, 57 total. Includes both instruments’ 128 integer control positions, fractional transitions, non-finite input, overload, 1,024 automation blocks per target per bank, gain ramps and recovery. |
-| Response | Across 20 frequencies per slot on Digitone II simulation, the largest measured deviation from the imported float32 cascade was under 0.008 dB across the three banks. The idle right channel stayed silent during left-channel excitation. This measures implementation accuracy. |
-| Digitone II 1.12 emulator | Starter, HD 650 studio bank and HD 800 S individual bank passed full ColdFire and SHARC runs. Confirmed startup preset, all eight selections, settings write, unchanged live kit value and a restart with the saved default. |
+| Offline | 29 tests plus a fresh-card test using local copies of the four Digikit system files. Checked invalid inputs, filter stability and headroom, labels, links, fitting, deterministic packages, transfers and readback. |
+| Catalog and curves | All 8,850 catalog entries had unique IDs and paths, encodable panel names and a recommended target. Built all 540 combinations of 27 profiles and 20 curves. Three profiles used the labeled target-difference estimate. Maximum RMS fit error was 0.963 dB against the smoothed, limited correction. This is a fit metric, separate from DSP implementation accuracy. |
+| Chromium and WebKit | Checked initial empty selection, search, keyboard navigation, layouts down to 320 CSS pixels, target and tuning links, reset, provider outages, a simulated card replacement, backup, disconnect, load retry, repeated verification, MIDI errors, downloads and a local WAV. The A/B player sent no network requests. Offline rendering at 100 Hz, 1 kHz and 8 kHz matched the predicted gain within 0.000001 dB. The undriven channel stayed silent. |
+| Accessibility | Automated axe-core scans of 12 desktop and mobile states, including all four themes, the guide, target selection and installer, reported no violations in the rules checked. Manual screen-reader testing remains useful. |
+| Compilers | Ten source packages matched byte for byte across browsers. All 40 device builds from each browser matched independent native or WebAssembly builds across both instruments and both runtime families. Normal, customized, extreme and alternate-target tunings were also exercised in the DSP harness. |
+| USB sessions | Verified the SDK Web MIDI session on a disposable Digitone II emulator card with both link and SHARC modes. The tests cover review, install, file readback, a repeated review and a running FX row. In-memory card tests also cover duplicate modules, changed devices or files, wrong runtimes, incompatible dependencies, interrupted transfers, corrupt reads, load failures and active module changes. |
+| SHARC | Four packages passed 13 cases each. Checked selection at all 128 encoder positions and around the transition, 1,024 stress blocks per device, overloads, invalid values, limiting, amount ramps and channel isolation. Peak measured total cost was 4,735 instructions within the declared 5,500. At 20 test tones on the Digitone II rig the largest deviation from the imported float32 cascade was below 0.0036 dB. |
+| Full Digitone II emulator | Verified the name display, encoder A, the default list and persistence after reboot. For the published, custom and Optimum HiFi NDH 30 corrections, compared at least 28,224 stereo frames in each run against an independent float64 cascade driven by MIX bypass. Relative waveform RMS error stayed below 0.034%. Flat versus bypass was below 0.00002% with the quiet test signal. |
 
-The hosted Digikit Transfer page did not list the imported source package in an isolated browser on the test date. Use desktop Workbench. The project has no firmware, port or FX service downloads.
+### What a target means
 
-## Reproduce the checks
+The default reads the published parametric settings. For an alternate target, the browser uses the pinned [AutoEq target definitions](https://github.com/jaakkopasanen/AutoEq/blob/7ae0f56d53074872b028649617a22bbb4232feb7/webapp/data/targets.json), including the prescribed bass shelves, or one of the [additional reference CSVs](https://github.com/jaakkopasanen/AutoEq/tree/7ae0f56d53074872b028649617a22bbb4232feb7/targets). Recommendations use the measurement source, form and rig. Other rig combinations carry a warning.
 
-The website is static. Serve `docs/` over HTTPS or localhost. It uses Web Crypto to build packages. Node 22.2+ is needed for the offline suite. Node 24 was used for the prerelease.
+[The local fitter](docs/targets.js) samples logarithmic frequencies, centers the target minus measurement over 100 Hz–10 kHz, smooths the treble more heavily, limits boosts and slopes, and averages the region above 10 kHz. It optimizes ten filters with damped least squares and checks float32 stability and peak response. It rejects fits above 2.5 dB RMS or requiring 10 dB or more peak boost. If the measurement CSV returns HTTP 404, the browser can shift the published EQ by the difference between the requested and recommended targets. Other errors stop the fit. The approximation and personal tuning can produce different results from the AutoEq website.
+
+## Reproduce
+
+The website is static and requires HTTPS or localhost for Web Crypto and Web MIDI. Node 24 was used for these checks. No physical MIDI ports are used by the test scripts.
 
 ```sh
 node tools/build.cjs --check
-node --test checks/offline.test.cjs
-(cd docs/downloads && shasum -a 256 -c SHA256SUMS)
+node --test checks/*.test.cjs
+node checks/catalog.cjs
 ```
 
-Run `node tools/build.cjs` after changing the module, notices or starter tones. It regenerates the menu, coefficient table, website template and starter source package offline. Rebuild the device packages separately with the SDK when needed.
+The catalog test needs network access. For the optional fresh-card test, set `AEQ_PROVIDERS` to a local directory with `dn2/` and `dt2/` subdirectories each containing the matching port and FX service files from Digikit 0.20. The test checks the hashes pinned in [transfer.js](docs/transfer.js).
 
-For live profile checks, run `node checks/catalog.cjs`. To run the UI checks, make Playwright and its browsers available to Node. The prerelease used Playwright 1.62.1.
+Install Playwright with Chromium and WebKit in your development environment. Set `CHROMIUM` and `WEBKIT` only if using alternate executable paths. Browser audio is routed to a disconnected node during the UI test. Signal checks use an offline context.
 
 ```sh
-node checks/browser.cjs
+out="$(mktemp -d)"
+mkdir "$out/web" "$out/20"
+SCREENSHOTS="$out/web" node checks/browser.cjs
 PUBLIC_URL=https://cartasiane.github.io/autoeq-digikit/ node checks/browser.cjs
 ```
 
-Set `SCREENSHOTS` to an output directory outside the repository to keep local screenshots and test downloads. `CHROMIUM` and `WEBKIT` can override the executable paths. Leave generated headphone files out of commits, deployment folders and release assets.
+Keep test downloads and private data outside this repository. Run `node tools/build.cjs` to refresh the source template after changes to the module or notices.
 
-### Native and DSP tests
+### Compiler and browser equivalence
 
-Use a built checkout of [Digikit 0.17.3](https://github.com/ElekLabs/digikit/tree/108eab88a6ebadfbbe83468d265c1e5674af74b8) for the native release binaries. Follow [Digikit development setup](https://github.com/ElekLabs/digikit/blob/108eab88a6ebadfbbe83468d265c1e5674af74b8/docs/DEVELOPMENT.md) to prepare Patchkit, the simulator, mise and the pnpm workspace. Set `SDK` to the absolute checkout path. The host harness also needs Clang.
+Use a built [Digikit 0.17.3 checkout](https://github.com/ElekLabs/digikit/tree/108eab88a6ebadfbbe83468d265c1e5674af74b8) with the [SDK development prerequisites](https://github.com/ElekLabs/digikit/blob/108eab88a6ebadfbbe83468d265c1e5674af74b8/docs/DEVELOPMENT.md), Clang, Patchkit, mise and the pnpm workspace. The Workbench test uses this checkout’s library with [Digikit’s public WebAssembly compiler](https://eleklabs.github.io/digikit/gcc-wasm/toolchain.json) for 0.20. Set `AEQ_WASM` to a directory with `patchkit.wasm` and `gcc-wasm/`. [The recorded checksums](checks/wasm.sha256) identify the compiler inputs used here. Published assets can change.
 
 ```sh
 export SDK=/absolute/path/to/digikit
-out="$(mktemp -d)"
-checks/import.sh "$out" docs/downloads/autoeq-starter.dkmod
-cmp "$out/autoeq-starter-dn2.dkm" docs/downloads/autoeq-starter-dn2.dkm
-cmp "$out/autoeq-starter-dt2.dkm" docs/downloads/autoeq-starter-dt2.dkm
-checks/audio.sh docs/downloads/autoeq-starter.dkmod
+export AEQ_WASM=/absolute/path/to/compiler-assets
+checksums="$PWD/checks/wasm.sha256"
+(cd "$AEQ_WASM" && shasum -a 256 -c "$checksums")
+node tools/engines.cjs prepare "$out"
+set -- "$out"/probe*.dkmod "$out"/web/chromium-*.dkmod
+checks/import.sh "$out/17" "$@"
+AEQ_BUILD_OUT="$out/20" checks/workbench.sh "$@"
+node tools/engines.cjs check "$out"
+node checks/compare-browser.cjs "$out/web" "$out"
+checks/audio.sh "$out/web/chromium-ndh30-oratory.dkmod" "$out/web/chromium-tuned.dkmod" "$out/web/chromium-target.dkmod"
 ```
 
-For other banks, pass one or more `.dkmod` paths to the same scripts. `checks/import.sh` takes the output directory first. The compiled files inherit the selected SDK's runtime requirements. For a fresh starter release, build into `docs/downloads` and refresh `SHA256SUMS` from that folder using `shasum -a 256 autoeq-starter*.dkm* > SHA256SUMS`.
+`prepare` creates two synthetic test inputs. The compiler comparison checks the menu with address and undefined behavior sanitizers. To intentionally rebuild [engines.js](docs/engines.js), use `node tools/engines.cjs generate "$out"` after compiling both synthetic inputs. The generator verifies that both originals can be reconstructed by filling only the coefficient table, glyph pixels, menu name and file checksum. The distributed templates have those fields cleared. Any other binary differences fail the build.
 
-### Workbench and panel tests
+To reproduce the browser MIDI bundle and source map, make esbuild 0.28.2 available to Node and run `node tools/vendor.cjs /path/to/clean/digikit` from this repository. Use a clean [checkout of the pinned session and Web MIDI sources](https://github.com/ElekLabs/digikit/tree/9c33cc93492d88b2f04f631b97a154506078e78a). The build checks the revision and upstream notice. See [NOTICE](NOTICE) and [NOTICE.digikit](NOTICE.digikit).
 
-For `checks/workbench.sh`, set `AEQ_WASM` to a local directory containing `patchkit.wasm` and the Workbench `gcc-wasm/` files. These include the five compiler tools, inputs.bin and toolchain.json. The prerelease used the SDK checkout above with the [public Digikit toolchain](https://eleklabs.github.io/digikit/gcc-wasm/toolchain.json) available at test time. The published assets may change.
+### Emulator
+
+Configure the Digitone II 1.12 daemon in the SDK with your own firmware. Set `AEQ_SERVICES` to a directory containing compatible `dn2-1.12.dkport` and `fx.dks`. Each run uses a temporary card.
 
 ```sh
-AEQ_WASM=/absolute/path/to/compiler-assets checks/workbench.sh docs/downloads/autoeq-starter.dkmod
+export AEQ_SERVICES=/absolute/path/to/services
+export AEQ_DKM="$out/17/chromium-ndh30-oratory-dn2.dkm"
+AEQ_CHECK=panel AEQ_ARTIFACTS="$out/panel" checks/panel.sh
+AEQ_CHECK=master AEQ_ARTIFACTS="$out/master" checks/panel.sh
+AEQ_DKM="$out/17/probe0-dn2.dkm" AEQ_PROFILE="$out/probe0.json" \
+  AEQ_CHECK=transfer AEQ_ARTIFACTS="$out/transfer" checks/panel.sh
 ```
 
-The emulator run needs the SDK's configured Digitone II 1.12 daemon and a directory containing matching `dn2-1.12.dkport` and `fx.dks` files. Supply your own firmware through the SDK. The harness uses a temporary emulator card.
+## Before a stable release
 
-```sh
-AEQ_DKM="$out/autoeq-starter-dn2.dkm" AEQ_DEFAULT=2 \
-  AEQ_SERVICES=/absolute/path/to/services AEQ_ARTIFACTS="$out/panel" checks/panel.sh
-```
+- [ ] Repeat USB installation, activation, reboot and rollback on a physical Digitakt II and on both instruments with the 0.20 runtime.
+- [ ] Check physical panel behavior with new and saved kits, including an update from a multi-preset version.
+- [ ] Exercise alternate targets, independent stereo signals, analog outputs, bypass transitions, high levels and limiter behavior under controlled monitoring conditions.
+- [ ] Run longer sessions with other master effects and check for clicks, dropouts, clipping and faults.
 
-## Before marking stable
-
-- [ ] Verify install, load, restart and rollback on physical Digitone II and Digitakt II with matching Workbench and runtime builds.
-- [ ] On each instrument, compare the picker, full-screen list and live display. Confirm all eight selections, an existing kit and a new kit after restart.
-- [ ] At low monitor level, check bypass, Flat, amount, trim, limiter and rapid switches on a sustained signal. Listen for clicks, silence, clipping and stereo imbalance.
-- [ ] Run long sessions with other FX enabled. Record any faults or dropouts with the relevant device, OS, Digikit version and preset link.
-- [ ] Complete a full Digitakt II panel run. Its DSP and package tests are covered above.
-
-[Send a test report](https://github.com/Cartasiane/autoeq-digikit/issues/new/choose) without attaching firmware or personal banks.
+[Send a report](https://github.com/Cartasiane/autoeq-digikit/issues/new/choose) with your device, OS, Digikit version and picker link. Keep firmware and personal files private.

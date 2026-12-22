@@ -9,6 +9,6 @@ __pycache__/
 *.dks
 *.dkmod
 *.dkm
-!docs/downloads/autoeq-starter.dkmod
-!docs/downloads/autoeq-starter-dn2.dkm
-!docs/downloads/autoeq-starter-dt2.dkm
+modules/fx/tak/autoeq/src/dsp/profiles_gen.inc
+modules/fx/tak/autoeq/src/preset_names.h
+*.wav

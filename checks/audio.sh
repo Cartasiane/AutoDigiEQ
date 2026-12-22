@@ -16,7 +16,7 @@ export default defineConfig({
   test:{include:['audio.test.ts'],maxWorkers:1,testTimeout:60000}
 });
 CONFIG
-if [ "$#" -eq 0 ]; then set -- "$here/../docs/downloads/autoeq-starter.dkmod"; fi
+: "${1:?Supply a headset .dkmod package}"
 for file in "$@"; do
   lib="$(mktemp -d "$tmp/import.XXXXXX")"
   "$SDK/dist/patchkit/patchkit" --root "$lib" dkmod import "$(cd "$(dirname "$file")" && pwd)/$(basename "$file")" --dir "$lib"

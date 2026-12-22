@@ -1,4 +1,4 @@
-/* tak/autoeq: Master AutoEQ headphone calibration FX (10-band stereo biquad cascade).
+/* tak/autoeq: Master AutoEQ headphone calibration FX (13-band stereo biquad cascade).
    Never rename module id (`tak/autoeq`) or effect id (`autoeq`). */
 #include <dk/core/module.h>
 #if __has_include(<dk/page/gen/page_consts.h>)
@@ -12,13 +12,13 @@
 #include "module_ids.h"
 #include "preset_names.h"
 
-#define AUTOEQ_DEFAULT 2
+#define AUTOEQ_DEFAULT 1
 
 /* Settings choose the default at init. PROF remains the live, kit-owned value. */
 static dk_settings *settings;
 static dk_ui *ui;
 static uint8_t selected;
-static const char key[] = "preset-v1";
+static const char key[] = "mode-v2";
 
 _Static_assert(AUTOEQ_DEFAULT >= 0 && AUTOEQ_DEFAULT < AUTOEQ_PROFILES, "invalid default preset");
 _Static_assert(sizeof(preset_rows) / sizeof(*preset_rows) == AUTOEQ_PROFILES, "wrong bank size");
@@ -70,7 +70,7 @@ static int32_t init(dk_module_ctx *ctx)
 
     dk_page *p = dk_fx_add_page(fx, "AutoEQ", "AEQ");
     /* The FX service picks the nearest named frame on the same scale as the DSP. */
-    dk_param *preset = dk_fx_page_add_param(p, "Headphone preset", "PROF", DK_PERCENT, 0.0f, 7.0f, (float)selected);
+    dk_param *preset = dk_fx_page_add_param(p, "Headphone preset", "PROF", DK_PERCENT, 0.0f, 1.0f, (float)selected);
     dk_fx_param_set_glyph(preset, &preset_names);
     dk_fx_page_add_param(p, "Preamp Trim", "PRE", DK_BIPOLAR, -6.4f, 6.3f, 0.0f);
     dk_fx_page_add_param(p, "EQ Amount", "AMT", DK_PERCENT, 0.0f, 1.0f, 1.0f);

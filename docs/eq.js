@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Public starter tones and direct links only. Headphone data never enters the static build.
+// Direct links only. Headphone data never enters the static build.
 const EQ = (() => {
   'use strict';
   const rate = 48000;
@@ -58,41 +58,19 @@ const EQ = (() => {
     const first = lines.shift().match(/^Preamp:\s*([+-]?\d+(?:\.\d+)?)\s*dB$/i);
     check(first && +first[1] >= -36 && +first[1] <= 0, 'Missing or unsupported preamp');
     check(lines.length >= 1 && lines.length <= 10, 'Expected 1–10 filters');
-    const bands = lines.map((line, i) => {
+    const filters = lines.map((line, i) => {
       const m = line
         .trim()
         .match(
           /^Filter\s+(\d+):\s+ON\s+(PK|LSC|HSC)\s+Fc\s+(\d+(?:\.\d+)?)\s*Hz\s+Gain\s+([+-]?\d+(?:\.\d+)?)\s*dB\s+Q\s+(\d+(?:\.\d+)?)$/i,
         );
       check(m && +m[1] === i + 1, 'Unsupported filter format');
-      return biquad(m[2].toUpperCase(), +m[3], +m[4], +m[5]);
+      return [m[2].toUpperCase(), +m[3], +m[4], +m[5]];
     });
-    return { preamp: +first[1], bands };
+    return { preamp: +first[1], filters, bands: filters.map((f) => biquad(...f)) };
   }
 
-  // Original, deliberately modest presets. Flat is always in slot 2 (DSP bypass).
-  function tone(name, label, preamp, ...filters) {
-    return {
-      id: name.toLowerCase().replaceAll(' ', '-'),
-      brand: 'AutoEQ',
-      name,
-      variant: 'Starter tone',
-      menu: name.toUpperCase(),
-      label,
-      preamp,
-      bands: filters.map((f) => biquad(...f)),
-    };
-  }
-  const starter = [
-    tone('Warm', ['WARM'], -2.5, ['LSC', 165, 2, 0.71], ['HSC', 5500, -1.5, 0.71]),
-    tone('Bright', ['BRGHT'], -2.5, ['HSC', 4200, 2, 0.71]),
-    tone('Flat', ['FLAT'], 0),
-    tone('Low lift', ['LOW', 'LIFT'], -3.5, ['LSC', 90, 3, 0.71]),
-    tone('Low cut', ['LOW', 'CUT'], 0, ['LSC', 125, -4, 0.71]),
-    tone('Vocal', ['VOCAL'], -2.5, ['PK', 1850, 2, 0.85]),
-    tone('Soft highs', ['SOFT', 'HIGH'], 0, ['HSC', 6000, -3, 0.71]),
-    tone('Mid dip', ['MID', 'DIP'], 0, ['PK', 750, -2, 0.9]),
-  ];
+  const flat = Object.freeze({ id: 'flat', name: 'Flat', menu: 'FLAT', label: ['FLAT'], preamp: 0, bands: [] });
   const oratory = 'oratory1990/over-ear/';
   const argentina = 'Auriculares Argentina/over-ear/';
   function link(id, brand, name, variant, label, menu, path) {
@@ -117,7 +95,6 @@ const EQ = (() => {
       'NEUMANN NDH30 AR',
       argentina + 'Neumann NDH30',
     ),
-    starter[2],
     link(
       'hd650',
       'Sennheiser',
@@ -254,7 +231,7 @@ const EQ = (() => {
       else if (text.length > 10) label = [text.slice(0, 5), text.slice(-5)];
       else label = [text.slice(0, 5), text.slice(5)];
     }
-    const existing = [...studio, ...starter];
+    const existing = [flat];
     const alt = existing.some((p) => p.label.join('') === label.join(''));
     if (alt) label = text.length <= 5 ? [text, 'ALT'] : [label[0], label[1].slice(0, 4) + 'A'];
     const prefix = ascii(brand);
@@ -269,7 +246,6 @@ const EQ = (() => {
     return { label, menu };
   }
 
-  // Only a chosen result enters the bank, replacing the second NDH 30 measurement.
   function index(text) {
     check(text.length <= 4_000_000, 'Unexpected index length');
     const items = [],
@@ -312,7 +288,7 @@ const EQ = (() => {
     rate,
     revision,
     base,
-    starter,
+    flat,
     studio,
     parse,
     biquad,

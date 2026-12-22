@@ -12,8 +12,12 @@ The device packages are built with the Digikit SDK. See NOTICE.digikit for
 its attribution and additional terms. This project is independent of Elektron,
 ElekLabs, AutoEq and the headphone manufacturers.
 
-The starter tones are original. No third-party AutoEq measurement database or
-headphone correction settings are distributed in the repository or starter.
+The browser transfer client is derived from digikit by Em D - https://github.com/ElekLabs/digikit
+The Web MIDI adapter and session library are bundled from upstream revision
+9c33cc93492d88b2f04f631b97a154506078e78a. See docs/digikit.js.map for source.
+AutoEQ adds its own device checks, file selection, user interface and verification.
+The AutoEQ executable templates are built with the Digikit SDK. No third-party
+measurement database or headphone corrections are distributed here.
 When requested, the browser reads published results from
 https://github.com/jaakkopasanen/AutoEq and converts them on the user's
 computer. The license above does not grant rights to third-party data.

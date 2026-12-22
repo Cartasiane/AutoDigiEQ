@@ -1,15 +1,16 @@
-**[Pick your headphones and download a .dkmod](https://cartasiane.github.io/autoeq-digikit/)**
+**[Choose your headphones and install over USB](https://cartasiane.github.io/autoeq-digikit/)**
 
-AutoEQ 0.2.0 adds named presets on encoder A, a full-screen default picker and a browser tool that builds one eight-preset bank on your computer.
+AutoEQ 0.2.1 is an experimental prerelease for **Digitone II 1.12** and **Digitakt II 1.17** running Digikit. Start with the picker. Each module is built locally for one selected headset with a Flat comparison.
 
-For **Digitone II 1.12** and **Digitakt II 1.17** already running Digikit with the FX service. Use **desktop Digikit Workbench → Transfer → Modules → Import**. Select autoeq under Effects, install and load. The hosted Transfer page can hide imported source packages.
+- Search 8,850 measurement profiles by name. Keep the published correction or try one of 20 target curves. Alternative targets use a local fit. Estimates are labeled when no measurement CSV is available.
+- Fine-tune bass, mids, treble and correction strength. Check the automatic preamp, compare with a local audio file and copy a link to your settings.
+- Install directly in desktop Chrome or Edge using USB MIDI with SysEx. Review the device, keep the offered backup and wait for readback verification. Choose **Load now** to activate the effect. Desktop Workbench users can also download a personalized `.dkmod`.
+- Direct installation supports Digikit 0.17.1–0.17.x with matching system files and 0.20.x. It leaves the startup selection unchanged.
 
-- **autoeq-starter.dkmod** opens on Flat with seven original tone presets. Choose this for Workbench if you want to try the effect without a headphone profile.
-- The **dn2** and **dt2** builds are precompiled starter tones for **Digikit 0.17.3**. Use the matching instrument only.
-- **SHA256SUMS** verifies these three files. Use the picker above for a personalized headphone correction.
+**Upgrading** — Save your work and lower the volume. Replacing AutoEQ can change existing kits. On **FUNC + FX → AEQ**, turn **A** right for the headset or left for Flat. Set **MIX** to 0 for bypass. This affects the full master output.
 
-This is an **experimental prerelease**. Tested in emulation, with hardware checks pending. The effect applies to the master output. Start at low monitor volume and set MIX to 0 for bypass. Keep a copy of your previous bank because existing kits store positions.
+Verified USB installation, activation, stereo master levels and restoration on a physical Digitone II with Digikit 0.17.3. Physical Digitakt II and 0.20 testing remain open.
 
-[Installation and controls](https://github.com/Cartasiane/autoeq-digikit/tree/v0.2.0#install) · [Test results](https://github.com/Cartasiane/autoeq-digikit/blob/v0.2.0/VALIDATION.md) · [Report an issue](https://github.com/Cartasiane/autoeq-digikit/issues/new/choose)
+[Installation and controls](https://github.com/Cartasiane/autoeq-digikit/tree/v0.2.1#install) · [Test results](https://github.com/Cartasiane/autoeq-digikit/blob/v0.2.1/VALIDATION.md) · [Report an issue](https://github.com/Cartasiane/autoeq-digikit/issues/new/choose)
 
-AGPL-3.0-or-later · [digikit by Em D](https://github.com/ElekLabs/digikit). No firmware or third-party headphone profiles are bundled.
+AGPL-3.0-or-later · USB tools derived from [digikit by Em D](https://github.com/ElekLabs/digikit). No firmware, measurement files or preselected headset packages are included.

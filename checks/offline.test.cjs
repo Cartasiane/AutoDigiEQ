@@ -8,7 +8,10 @@ const { crc32 } = require('node:zlib');
 const EQ = require('../docs/eq.js');
 const Pack = require('../docs/pack.js');
 const template = require('../docs/template.js');
-const folder = join(__dirname, '../docs/downloads');
+const Tune = require('../docs/tune.js');
+const Device = require('../docs/device.js');
+const engines = require('../docs/engines.js');
+const folder = join(__dirname, '../docs');
 const hash = (b) => createHash('sha256').update(b).digest('hex');
 const synthetic = 'Preamp: -4.0 dB\nFilter 1: ON PK Fc 2000 Hz Gain +3.0 dB Q 1.1';
 const fixture = [
@@ -111,31 +114,6 @@ test('float32 sections remain stable over the supported frequency, gain and Q ra
   assert.equal(tested, 7290);
 });
 
-test('menu rows, display names and glyph frames are distinct within a bank', () => {
-  for (const p of EQ.index(fixture))
-    for (const original of [EQ.studio, EQ.starter]) {
-      const bank = [...original];
-      bank[1] = p;
-      assert.equal(new Set(bank.map((x) => x.menu)).size, 8);
-      assert.equal(new Set(bank.map((x) => Pack.frame(x.label).join(','))).size, 8);
-      assert.ok(bank.every((x) => x.menu.length <= 21 && Pack.frame(x.label).length === 25));
-      assert.doesNotThrow(() => Pack.names(bank));
-    }
-  for (const lines of [[], ['a'], ['LONGER'], ['A', 'B', 'C'], ['*']]) assert.throws(() => Pack.frame(lines));
-  assert.throws(() => Pack.names([{ menu: 'A"', label: ['A'] }]));
-});
-
-test('the eight-slot table reserves Flat and pads all unused filters with identity', () => {
-  const words = [...Pack.table(EQ.starter).matchAll(/= 0x([0-9a-f]{8});/g)].map((m) =>
-    Buffer.from(m[1], 'hex').readFloatBE(),
-  );
-  assert.equal(words.length, 408);
-  assert.deepEqual(words.slice(102, 153), [1, ...Array(10).fill(EQ.identity).flat()]);
-  assert.throws(() => Pack.table(EQ.starter.slice(1)));
-  assert.throws(() => Pack.table(EQ.starter.toReversed()));
-  assert.throws(() => Pack.table([{ ...EQ.starter[0], bands: [[1, 2, 3, 4, Infinity]] }, ...EQ.starter.slice(1)]));
-});
-
 function unzip(buf) {
   let offset = 0;
   const files = new Map();
@@ -160,22 +138,86 @@ function unzip(buf) {
   for (const [, name, digest] of entries) assert.equal(hash(files.get(name)), digest);
   return files;
 }
-test('all default variants are deterministic packages with a validated manifest', async () => {
-  for (let slot = 0; slot < 8; slot++) {
-    const make = async () => Buffer.from(await (await Pack.build(template, EQ.starter, slot)).arrayBuffer());
-    const zip = await make();
-    assert.deepEqual(zip, await make());
-    const files = unzip(zip);
-    assert.match(files.get('src/module.c').toString(), new RegExp('#define AUTOEQ_DEFAULT ' + slot + '\\n'));
-    if (slot === 2) assert.deepEqual(zip, readFileSync(join(folder, 'autoeq-starter.dkmod')));
+
+const example = { ...EQ.index(fixture)[1], ...EQ.parse(synthetic) };
+const knobs = { bass: 3, mids: -1, treble: 2, strength: 85 };
+test('only one chosen model and Flat are generated, with valid labels', () => {
+  for (const p of EQ.index(fixture)) {
+    const names = Pack.names(p);
+    assert.match(names, /frame_count = 2/);
+    assert.ok(p.menu.length <= 21);
+    assert.notDeepEqual(Pack.frame(p.label), Pack.frame(EQ.flat.label));
+    assert.ok(names.includes('"* ' + p.menu + '"'));
   }
-  for (const slot of [-1, 2.5, 8, NaN]) await assert.rejects(Pack.build(template, EQ.starter, slot));
+  for (const lines of [[], ['a'], ['LONGER'], ['A', 'B', 'C'], ['*']]) assert.throws(() => Pack.frame(lines));
+  for (const menu of ['FLAT', 'A"', '\\', ' '.repeat(21), 'A'.repeat(22)])
+    assert.throws(() => Pack.names({ ...example, menu }));
+  assert.throws(() => Pack.table(EQ.flat));
+  assert.throws(() => Pack.table({ ...example, bands: [[1, 2, 3, 4, Infinity]] }));
+  assert.throws(() => Pack.table({ ...example, bands: [[1, 2, 3, 0, 1.01]] }));
+  assert.throws(() => Pack.table({ ...example, bands: Array(14).fill(EQ.identity) }));
 });
 
-test('release contains only the original tones, notices, source and two checked starter builds', () => {
-  const names = ['autoeq-starter-dn2.dkm', 'autoeq-starter-dt2.dkm', 'autoeq-starter.dkmod'];
-  assert.deepEqual(readdirSync(folder).sort(), ['SHA256SUMS', ...names]);
-  const files = unzip(readFileSync(join(folder, names[2])));
+test('tone settings have fixed frequencies, safe ranges and a shareable round trip', () => {
+  const tuned = Tune.apply(example, knobs);
+  assert.deepEqual(tuned.filters.slice(-3), [
+    ['LSC', 105, 3, Math.SQRT1_2],
+    ['PK', 1000, -1, 0.8],
+    ['HSC', 8000, 2, Math.SQRT1_2],
+  ]);
+  assert.equal(tuned.filters[0][2], 3 * 0.85);
+  assert.equal(example.filters[0][2], 3);
+  assert.deepEqual(Tune.decode('#' + Tune.fragment(example, knobs)), { id: example.id, values: knobs });
+  assert.equal(Tune.fragment(example, Tune.defaults), example.id);
+  for (const hash of [
+    '#a~3,-1,2,85~x',
+    '#a~-7,0,0,12',
+    '#a~1.1,0,2,15',
+    '#a~0,0,0,101',
+    '#a~NaN,0,0,1',
+    '#a~0,0,0,1.5',
+  ])
+    assert.throws(() => Tune.decode(hash));
+  const off = Tune.apply(example, { ...Tune.defaults, strength: 0 });
+  assert.equal(Math.abs(off.preamp), 0);
+  assert(off.bands.every((b) => b === EQ.identity));
+  assert.equal(Tune.apply(example).preamp, -4);
+  assert.throws(() => Tune.apply({ ...example, filters: Array(10).fill(['PK', 500, 12, 1]) }));
+});
+
+test('the automatic preamp leaves 1 dB over sampled boosts, including narrow peaks', () => {
+  const source = {
+    ...example,
+    filters: [
+      ['PK', 31, 12, 20],
+      ['PK', 10938, 9, 13],
+      ['HSC', 17777, 4, 0.5],
+    ],
+    preamp: -6,
+  };
+  for (const bass of [-6, 0, 6])
+    for (const mids of [-6, 6])
+      for (const treble of [-6, 6])
+        for (const strength of [0, 33, 100]) {
+          const p = Tune.apply(source, { bass, mids, treble, strength });
+          let top = -Infinity;
+          for (let k = 0; k <= 10000; k++) {
+            const hz = k === 0 ? 0 : 24000 ** (k / 10000);
+            top = Math.max(
+              top,
+              p.bands.reduce((v, b) => v + dbAt(b, hz), 0),
+            );
+          }
+          assert.ok(top + p.preamp <= -0.99999, 'peak ' + top + ' preamp ' + p.preamp);
+          assert.ok(Math.abs(Math.max(0, top) - p.boost) < 0.02);
+        }
+});
+test('source package is deterministic and includes only the chosen profile, tuning, Flat and source', async () => {
+  const p = Tune.apply(example, knobs);
+  const build = async () => Buffer.from(await (await Pack.build(template, p)).arrayBuffer());
+  const buf = await build();
+  assert.deepEqual(await build(), buf);
+  const files = unzip(buf);
   assert.deepEqual([...files.keys()].sort(), [
     'LICENSE',
     'NOTICE',
@@ -191,19 +233,60 @@ test('release contains only the original tones, notices, source and two checked 
     'src/preset_names.h',
   ]);
   const bank = JSON.parse(files.get('bank.json').toString());
-  assert.equal(bank.length, 8);
-  assert.ok(bank.every((p) => p.source === 'Original tone'));
-  assert.equal(files.get('src/dsp/profiles_gen.inc').toString(), Pack.table(EQ.starter));
-  const sums = readFileSync(join(folder, 'SHA256SUMS'), 'utf8');
-  for (const name of names) {
-    const bytes = readFileSync(join(folder, name));
-    assert.ok(sums.includes(hash(bytes) + '  ' + name + '\n'));
-    if (name.endsWith('.dkm')) {
-      assert.equal(bytes.toString('ascii', 0, 4), 'DKMF');
-      assert.equal(bytes.toString('ascii', 64, 74), 'tak/autoeq');
-      assert.equal(bytes.readUInt32BE(8), bytes.length);
-      assert.equal(hash(Buffer.from(bytes).fill(0, 16, 48)), bytes.subarray(16, 48).toString('hex'));
-      for (const p of EQ.starter) assert.ok(bytes.includes('* ' + p.menu + '\0'));
+  assert.equal(bank.length, 2);
+  assert.equal(bank[0].name, 'FLAT');
+  assert.equal(bank[1].source, EQ.resultURL(example));
+  assert.deepEqual(bank[1].tuning, knobs);
+  assert.equal(bank[1].preampDb, p.preamp);
+  assert.match(files.get('src/module.c').toString(), /#define AUTOEQ_DEFAULT 1/);
+  const table = files.get('src/dsp/profiles_gen.inc').toString();
+  assert.equal(table, Pack.table(p));
+  const words = [...table.matchAll(/= 0x([0-9a-f]{8});/g)].map((m) => Buffer.from(m[1], 'hex').readFloatBE());
+  assert.equal(words.length, 132);
+  assert.deepEqual(words.slice(0, 66), [1, ...Array(13).fill(EQ.identity).flat()]);
+  assert.deepEqual(words.slice(66), [
+    Math.fround(10 ** (p.preamp / 20)),
+    ...p.bands.flat(),
+    ...Array(9).fill(EQ.identity).flat(),
+  ]);
+  await assert.rejects(() => Pack.build(template, EQ.flat));
+  assert.equal(
+    readdirSync(folder, { recursive: true }).filter((p) => /\.(dkm|dkmod|dkport|dks|syx)$/i.test(p)).length,
+    0,
+  );
+});
+
+test('SDK engines are incomplete until the model is chosen and only data and checksum bytes change', async () => {
+  const p = Tune.apply(example, knobs);
+  for (const [key, engine] of Object.entries(engines)) {
+    const base = Buffer.from(engine.bytes, 'base64');
+    assert.equal(hash(base), engine.sha256);
+    assert.equal(await Device.valid(base), false);
+    const data = await Device.build(key, p);
+    const h = Device.header(data);
+    assert.equal(h.name, 'tak/autoeq');
+    assert.equal(h.version, 0x201);
+    assert.equal(h.runtime >>> 8, Number(key.slice(4)));
+    assert.equal(await Device.valid(data), true);
+    assert.equal(hash(Buffer.from(data).fill(0, 16, 48)), Device.hex(data.subarray(16, 48)));
+    const extra = Buffer.from(data).fill(0, 16, 48);
+    for (const [name, field] of Object.entries(Pack.regions(p))) {
+      const offset = engine.offsets[name];
+      assert.deepEqual(data.slice(offset, offset + field.length), field);
+      extra.fill(0, offset, offset + field.length);
     }
+    assert.deepEqual(extra, base);
+    data[data.length - 1] ^= 1;
+    assert.equal(await Device.valid(data), false);
+  }
+  await assert.rejects(() => Device.build('dn2-17', EQ.flat));
+  await assert.rejects(() => Device.build('st-20', p));
+  const engine = engines['dn2-17'];
+  const prev = engine.sha256;
+  try {
+    engine.sha256 = '';
+    await assert.rejects(() => Device.build('dn2-17', p));
+  } finally {
+    engine.sha256 = prev;
   }
 });

@@ -1,4 +1,4 @@
-// tak/autoeq: 10-band stereo parametric AutoEQ for headphones on the Master FX bus.
+// tak/autoeq: 13-band stereo parametric AutoEQ for headphones on the Master FX bus.
 // The planar input becomes interleaved dry and wet blocks. Each transposed direct-form II
 // section updates independent left/right delay pairs. The output blends with ramped AMT,
 // applies the selected limiter, and returns to planar layout.
@@ -71,17 +71,11 @@ _autoeq_process:
     R0 = DM(AUTOEQ_PROF_WORD, I1);
     R1 = R0 AND R9;
     COMP(R1, R10);
-    R1 = 0x40000000;                      // 2.0f (Flat/Bypass)
-    IF GT R0 = PASS R1;                   // non-finite PROF -> 2.0f (Flat/Bypass)
-    R1 = 0;
-    F0 = MAX(F0, F1);
-    R1 = 0x40e00000;                      // 7.0f
-    F0 = MIN(F0, F1);
-    R2 = FIX F0;                          // prof index 0..7 in R2
-    R1 = 0;
-    R2 = MAX(R2, R1);
-    R1 = 7;
-    R2 = MIN(R2, R1);
+    IF GT R0 = R0 XOR R0;                 // non-finite PROF -> Flat
+    R1 = 0x3f000000;                      // 0.5f, same midpoint as dk_glyph_frame_at
+    R2 = 1;
+    COMP(R0, R1);                         // signed float bits sort positives above negatives
+    IF LT R2 = R2 XOR R2;                // 0 = Flat, 1 = the chosen headset
 
     R0 = DM(AUTOEQ_PRE_WORD, I1);
     R1 = R0 AND R9;
@@ -105,16 +99,12 @@ _autoeq_process:
     R1 = 0x3f800000;                      // 1.0f
     F15 = MIN(F15, F1);                   // F15 = amt_target in [0.0f, 1.0f]
 
-    // Profile table base + 204 * prof (204 = 128 + 64 + 8 + 4)
+    // Two 66-word records. Skip 264 bytes for the headset.
     R0 = _aeq_profiles;
-    R5 = ASHIFT R2 BY 7;
-    R6 = ASHIFT R2 BY 6;
-    R5 = R5 + R6;
-    R6 = ASHIFT R2 BY 3;
-    R5 = R5 + R6;
-    R6 = ASHIFT R2 BY 2;
-    R5 = R5 + R6;
-    R0 = R0 + R5;
+    R5 = AUTOEQ_PROF_BYTES;
+    R6 = 0;
+    COMP(R2, R6);
+    IF NE R0 = R0 + R5;
     I4 = R0;
     R4 = DM(I4, M6);                      // profile preamp_lin, then the first section
     F3 = F3 * F4;                         // F3 = target_gain
@@ -123,7 +113,7 @@ _autoeq_process:
 
     // Reset the paired delay state on startup, a profile switch, or a non-finite block.
     R5 = DM(AEQ_INIT, I3);
-    R6 = 0x41455132;                      // "AEQ2" marks the interleaved state layout
+    R6 = 0x41455133;                      // "AEQ3" marks the 13-section state layout
     COMP(R5, R6);
     IF NE JUMP _aeq_reset;
     R5 = DM(AEQ_PROF, I3);

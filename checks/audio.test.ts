@@ -21,13 +21,13 @@ const words = [...source.matchAll(/= (0x[0-9a-f]{8});/g)].map((m) => {
   b.writeUInt32BE(parseInt(m[1]!, 16));
   return b.readFloatBE();
 });
-if (words.length !== 408) throw Error('Expected eight 51-word profiles');
+if (words.length !== 132) throw Error('Expected two 66-word profiles');
 const profilesData = {
-  profiles: Array.from({ length: 8 }, (_, i) => ({
+  profiles: Array.from({ length: 2 }, (_, i) => ({
     name: 'preset ' + i,
-    preamp_lin: words[51 * i]!,
-    bands: Array.from({ length: 10 }, (_, j) => {
-      const k = 51 * i + 1 + 5 * j;
+    preamp_lin: words[66 * i]!,
+    bands: Array.from({ length: 13 }, (_, j) => {
+      const k = 66 * i + 1 + 5 * j;
       return { coeffs: words.slice(k, k + 5) as [number, number, number, number, number] };
     }),
   })),
@@ -67,7 +67,7 @@ function sineBlock(blockIdx: number, freqHz: number, amp = 0.25): number[] {
 describe('tak/autoeq DN2 DSP safety & frequency response', () => {
   it('sanitizes NaN/Inf inputs, recovers cleanly, and keeps registers/stores clean', async () => {
     const rig = await FxRig.open(
-      [{ pc: module.process, state: module.state, desc: module.desc, params: [0.0, 0.0, 1.0, 1.0].map(f2w) }],
+      [{ pc: module.process, state: module.state, desc: module.desc, params: [1.0, 0.0, 1.0, 1.0].map(f2w) }],
       { sources: module.sources, device: 'dn2', recordStores: true },
     );
     try {
@@ -111,10 +111,10 @@ describe('tak/autoeq DN2 DSP safety & frequency response', () => {
     }
   });
 
-  it('matches theoretical first preset dB response at key frequencies and clamps hot output when LIM=1', async () => {
+  it('matches theoretical headset dB response at key frequencies and clamps hot output when LIM=1', async () => {
     for (const freqHz of [105, 504, 2262, 3647, 9234]) {
       const rig = await FxRig.open(
-        [{ pc: module.process, state: module.state, desc: module.desc, params: [0.0, 0.0, 1.0, 0.0].map(f2w) }],
+        [{ pc: module.process, state: module.state, desc: module.desc, params: [1.0, 0.0, 1.0, 0.0].map(f2w) }],
         { sources: module.sources, device: 'dn2' },
       );
       try {
@@ -130,7 +130,7 @@ describe('tak/autoeq DN2 DSP safety & frequency response', () => {
           }
         }
         const measuredDb = 20 * Math.log10(peakSteady / amp);
-        const expectedDb = theoreticalMagDb(0, freqHz);
+        const expectedDb = theoreticalMagDb(1, freqHz);
         expect(Math.abs(measuredDb - expectedDb)).toBeLessThan(0.2);
       } finally {
         await rig.close();
@@ -139,7 +139,7 @@ describe('tak/autoeq DN2 DSP safety & frequency response', () => {
 
     // Verify limiter clamps +6 dB hot signal below 1.0 when LIM=1
     const limRig = await FxRig.open(
-      [{ pc: module.process, state: module.state, desc: module.desc, params: [2.0, 6.0, 1.0, 1.0].map(f2w) }],
+      [{ pc: module.process, state: module.state, desc: module.desc, params: [0.0, 6.0, 1.0, 1.0].map(f2w) }],
       { sources: module.sources, device: 'dn2' },
     );
     try {
@@ -201,7 +201,7 @@ describe('tak/autoeq DN2 DSP safety & frequency response', () => {
   it('applies transparent pass-through at 0.5 and C1 soft-knee compression across 0.95 -> 1.05 -> 1.50', async () => {
     // Transparent below 0.90 on flat profile
     const transRig = await FxRig.open(
-      [{ pc: module.process, state: module.state, desc: module.desc, params: [2.0, 0.0, 1.0, 1.0].map(f2w) }],
+      [{ pc: module.process, state: module.state, desc: module.desc, params: [0.0, 0.0, 1.0, 1.0].map(f2w) }],
       { sources: module.sources, device: 'dn2' },
     );
     try {
@@ -220,7 +220,7 @@ describe('tak/autoeq DN2 DSP safety & frequency response', () => {
     const peaks: number[] = [];
     for (const amp of [0.95, 1.05, 1.5]) {
       const rig = await FxRig.open(
-        [{ pc: module.process, state: module.state, desc: module.desc, params: [2.0, 0.0, 1.0, 1.0].map(f2w) }],
+        [{ pc: module.process, state: module.state, desc: module.desc, params: [0.0, 0.0, 1.0, 1.0].map(f2w) }],
         { sources: module.sources, device: 'dn2' },
       );
       try {
@@ -247,7 +247,7 @@ describe('tak/autoeq DN2 DSP safety & frequency response', () => {
 
   it('ramps AMT smoothly over 32 stereo samples when changed 0.0 -> 1.0 mid-stream', async () => {
     const rig = await FxRig.open(
-      [{ pc: module.process, state: module.state, desc: module.desc, params: [2.0, -6.0, 0.0, 1.0].map(f2w) }],
+      [{ pc: module.process, state: module.state, desc: module.desc, params: [0.0, -6.0, 0.0, 1.0].map(f2w) }],
       { sources: module.sources, device: 'dn2' },
     );
     try {
@@ -318,6 +318,8 @@ describe('tak/autoeq stereo SIMD cost', () => {
       extreme[BLOCK + 19] = Number.POSITIVE_INFINITY;
       extreme[BLOCK + 23] = Number.NaN;
 
+      let peakModule = 0,
+        peakTotal = 0;
       const measure = async (profile: number, preamp: number, amount: number, limiter: number, data: number[]) => {
         [profile, preamp, amount, limiter].forEach((value, i) => rig.setRowWord(0, P0 + i, f2w(value)));
         const block = await rig.block(data);
@@ -328,17 +330,20 @@ describe('tak/autoeq stereo SIMD cost', () => {
         expect(rig.foreignStores(0, block.stores)).toEqual([]);
         expect(block.scratch.every(Number.isFinite)).toBe(true);
         expect(block.scratch.every((sample) => Math.abs(sample) <= (limiter ? 0.9991 : 7.9001))).toBe(true);
-        expect(moduleInstructions(rig.built, block)).toBeLessThanOrEqual(3600);
-        expect(block.instructions).toBeLessThanOrEqual(4800);
+        peakModule = Math.max(peakModule, moduleInstructions(rig.built, block));
+        peakTotal = Math.max(peakTotal, block.instructions);
+        expect(peakModule).toBeLessThanOrEqual(4500);
+        expect(block.instructions).toBeLessThanOrEqual(5500);
       };
 
-      for (const profile of [0, 1, 3, 4, 5, 6, 7, 2]) {
+      for (const profile of [0, 1]) {
         for (const limiter of [1, 0]) {
           await measure(profile, 6.3, 1, limiter, input);
           await measure(profile, -12, 0.4, limiter, input);
           await measure(profile, 6.3, 0.8, limiter, extreme);
         }
       }
+      console.log('Peak module, total', device, peakModule, peakTotal);
     } finally {
       await rig.close();
     }
@@ -354,10 +359,10 @@ describe('tak/autoeq panel and bank', () => {
     try {
       for (let raw = 0; raw <= 127; raw++) {
         // FX service maps the encoder to a float, not to a discrete index.
-        rig.setRowWord(0, P0, f2w(7 * Math.fround(raw / 127)));
+        rig.setRowWord(0, P0, f2w(Math.fround(raw / 127)));
         const result = await rig.block(sineBlock(raw, 400));
         expect(result.faults[0]).toBe(0);
-        expect(await rig.stateWord(0, 1), 'PROF ' + raw).toBe(Math.round((7 * raw) / 127));
+        expect(await rig.stateWord(0, 1), 'PROF ' + raw).toBe(Math.round(raw / 127));
       }
     } finally {
       await rig.close();
@@ -424,12 +429,12 @@ describe('tak/autoeq automation endurance', () => {
       let peak = 0;
       try {
         // Include the fractional 8.8 encoder positions just either side of each change.
-        for (let slot = 0; slot < 7; slot++) {
-          const edge = Math.ceil(((slot + 0.5) * 32512) / 7);
+        {
+          const edge = 16256;
           for (const raw of [edge - 1, edge, edge + 1]) {
-            rig.setRowWord(0, P0, f2w(7 * Math.fround(raw / 32512)));
+            rig.setRowWord(0, P0, f2w(Math.fround(raw / 32512)));
             await rig.block(sineBlock(raw, 440));
-            expect(await rig.stateWord(0, 1), 'raw ' + raw).toBe(Math.round((raw * 7) / 32512));
+            expect(await rig.stateWord(0, 1), 'raw ' + raw).toBe(Math.round(raw / 32512));
           }
         }
         for (let block = 0; block < 1024; block++) {
@@ -447,8 +452,8 @@ describe('tak/autoeq automation endurance', () => {
           expect(r.scratch.every((x) => Number.isFinite(x) && Math.abs(x) <= ceiling)).toBe(true);
           peak = Math.max(peak, r.instructions);
         }
-        expect(peak).toBeLessThanOrEqual(4800);
-        [2, 0, 1, 1].forEach((v, k) => rig.setRowWord(0, P0 + k, f2w(v)));
+        expect(peak).toBeLessThanOrEqual(5500);
+        [0, 0, 1, 1].forEach((v, k) => rig.setRowWord(0, P0 + k, f2w(v)));
         const clean = sineBlock(0, 440);
         await rig.block(clean);
         const recovered = await rig.block(clean);

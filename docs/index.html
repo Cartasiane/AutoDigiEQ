@@ -5,17 +5,25 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta
       name="description"
-      content="Find a headphone preset by name and build a local AutoEQ mod for Digitone II or Digitakt II with Digikit Workbench."
+      content="Choose headphones, adjust the EQ, compare with your music and install directly over USB on a Digitone II or Digitakt II running Digikit."
     />
     <meta name="referrer" content="no-referrer" />
     <meta name="theme-color" content="#0f0f13" />
     <title>AutoEQ for Digikit · Headphone presets</title>
     <link rel="icon" href="mark.svg" />
-    <link rel="stylesheet" href="style.css" />
-    <script defer src="eq.js"></script>
-    <script defer src="pack.js"></script>
-    <script defer src="template.js"></script>
-    <script defer src="app.js"></script>
+    <link rel="stylesheet" href="style.css?v=0.2.1" />
+    <script defer src="eq.js?v=0.2.1"></script>
+    <script defer src="pack.js?v=0.2.1"></script>
+    <script defer src="template.js?v=0.2.1"></script>
+    <script defer src="tune.js?v=0.2.1"></script>
+    <script defer src="targets.js?v=0.2.1"></script>
+    <script defer src="engines.js?v=0.2.1"></script>
+    <script defer src="device.js?v=0.2.1"></script>
+    <script defer src="digikit.js?v=0.2.1"></script>
+    <script defer src="transfer.js?v=0.2.1"></script>
+    <script defer src="install.js?v=0.2.1"></script>
+    <script defer src="listen.js?v=0.2.1"></script>
+    <script defer src="app.js?v=0.2.1"></script>
   </head>
   <body>
     <a class="skip" href="#search">Skip to search</a>
@@ -41,17 +49,12 @@
       <div class="intro">
         <span class="micro">Headphone EQ for Digikit</span>
         <h1>Choose your headphones</h1>
-        <p>
-          Pick a model for your Digitone II or Digitakt II. Import the download in Digikit’s desktop Workbench.
-        </p>
+        <p>Fine-tune your sound, then install over USB on a Digitone II or Digitakt II running Digikit.</p>
       </div>
-      <noscript
-        >Enable JavaScript for headphone presets or
-        <a href="downloads/autoeq-starter.dkmod">download the starter tones</a>.</noscript
-      >
+      <noscript>Enable JavaScript to select a headset and build AutoEQ.</noscript>
       <div class="workspace">
         <section class="library panel" aria-label="Headphone library" id="library">
-          <h2 class="legend">Headphone presets</h2>
+          <h2 class="legend">01 · Headphones</h2>
           <div class="search">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="10" cy="10" r="7" />
@@ -66,7 +69,7 @@
             />
           </div>
           <div class="catalog">
-            <button id="all">Search the full AutoEq catalog</button><span role="status" id="catalogStatus"></span>
+            <button id="all">Browse all 8,850 profiles</button><span role="status" id="catalogStatus"></span>
           </div>
           <div class="listhead"><span>Brand / Model</span><span id="count" role="status"></span></div>
           <div id="list" role="radiogroup" aria-label="Headphone preset"></div>
@@ -77,14 +80,39 @@
           </div>
           <button hidden id="more">Show more</button>
           <p class="note">
-            Model missing? Choose <button id="flat">Flat</button> to leave the frequency balance unchanged.
+            Check impedance, pads and noise cancellation mode. The same model can have several measurements.
           </p>
         </section>
         <article id="detail" class="panel window" tabindex="-1" aria-label="Selected preset">
-          <span class="legend">Your mod</span>
+          <span class="legend">02 · Your sound</span>
           <button id="change">← Change headphones</button>
-          <p id="prompt" hidden>Choose a matching preset from the list to see your download.</p>
-          <div id="selection">
+          <div id="welcome">
+            <svg
+              class="headphones"
+              aria-hidden="true"
+              viewBox="0 0 300 130"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              stroke-linecap="square"
+            >
+              <path
+                opacity=".38"
+                d="M10 76h12l5 -8 6 17 7 -34 8 48 9 -37 6 14h25m124 0h24l6 -14 7 37 9 -48 6 34 7 -17 5 8h13"
+              />
+              <path d="M91 85V68a59 59 0 0 1 118 0v17M100 76v-9a50 50 0 0 1 100 0v9" />
+              <path
+                fill="var(--surface)"
+                d="M96 73h9v41h-9q-11 0-11-11V84q0-11 11-11zm108 0h-9v41h9q11 0 11-11V84q0-11-11-11z"
+              />
+              <path fill="currentColor" d="M106 70h10v47h-10zm78 0h10v47h-10z" />
+              <path d="M129 89v7m7 -17v27m7 -36v44m7 -29v14m7 -22v29m7 -22v16m7 -12v7" />
+            </svg>
+            <h2 id="prompt" aria-live="polite">Choose a model to begin</h2>
+            <p>See its correction curve, adjust the sound and compare it with your own music.</p>
+            <div class="usbHint"><b>USB install</b><span>Desktop Chrome or Edge · MIDI with SysEx</span></div>
+          </div>
+          <div id="selection" hidden>
             <div class="display">
               <div class="identity">
                 <div aria-live="polite" aria-atomic="true">
@@ -99,27 +127,107 @@
               </div>
               <p id="loading" role="status">Loading correction…</p>
               <button hidden id="retry">Retry profile</button>
+              <div id="targetField" hidden>
+                <label for="target">Target curve</label>
+                <select id="target" aria-describedby="targetNote">
+                  <option value="">Published AutoEq correction</option>
+                </select>
+              </div>
+              <p id="targetNote" class="caption" role="status" hidden></p>
+              <button id="retryTargets" hidden>Retry targets</button>
               <div id="plot">
-                <div class="graphTitle"><span>Correction / dB</span><span>Hz</span></div>
+                <div class="graphTitle">
+                  <span id="graphLabel">Correction / dB</span><span id="originalKey" hidden>┄ Original</span
+                  ><button type="button" id="viewTarget" hidden>View target</button><span>Hz</span>
+                </div>
                 <svg
                   id="curve"
                   role="img"
-                  aria-label="Equalizer gain from 20 hertz to 20 kilohertz before preamp trim"
+                  aria-label="Equalizer response from 20 hertz to 20 kilohertz before preamp trim"
                 ></svg>
                 <div class="readouts">
-                  <div><span>Built-in preamp</span><strong id="gain"></strong></div>
-                  <div><span>Sample rate</span><strong id="rate"></strong></div>
+                  <div>Auto preamp <strong id="gain"></strong></div>
+                  <div id="trimNote"></div>
+                  <button id="reset">Reset</button>
                 </div>
+                <div id="tuner" role="group" aria-label="Fine-tune the EQ">
+                  <div class="tuneControl">
+                    <label for="bass">Bass</label><output id="bassValue" for="bass">0 dB</output
+                    ><input id="bass" type="range" min="-6" max="6" step="0.5" value="0" />
+                  </div>
+                  <div class="tuneControl">
+                    <label for="mids">Mids</label><output id="midsValue" for="mids">0 dB</output
+                    ><input id="mids" type="range" min="-6" max="6" step="0.5" value="0" />
+                  </div>
+                  <div class="tuneControl">
+                    <label for="treble">Treble</label><output id="trebleValue" for="treble">0 dB</output
+                    ><input id="treble" type="range" min="-6" max="6" step="0.5" value="0" />
+                  </div>
+                  <div class="tuneControl">
+                    <label for="strength">Correction</label><output id="strengthValue" for="strength">100%</output
+                    ><input id="strength" type="range" min="0" max="100" step="1" value="100" />
+                  </div>
+                </div>
+                <p id="tuningIssue" class="problem" role="alert" hidden></p>
+                <details id="audition">
+                  <summary>Compare A/B with your music</summary>
+                  <p>Choose a local audio file. It stays on this device. Start at low volume.</p>
+                  <div class="track">
+                    <button class="button" id="chooseFile">Choose audio</button
+                    ><span id="trackName">No file selected</span>
+                  </div>
+                  <input
+                    type="file"
+                    id="trackFile"
+                    aria-label="Choose a local audio file"
+                    hidden
+                    accept="audio/*,.flac,.wav,.mp3,.m4a,.ogg"
+                  />
+                  <div id="player" hidden>
+                    <div class="compare" role="group" aria-label="Listen to">
+                      <button id="dry" class="button" aria-pressed="false">A · EQ off</button>
+                      <button id="wet" class="button" aria-pressed="true">B · Your EQ</button>
+                    </div>
+                    <div class="transport">
+                      <button id="play" class="button">Play</button
+                      ><input
+                        id="seek"
+                        type="range"
+                        min="0"
+                        max="100"
+                        step="0.01"
+                        value="0"
+                        aria-label="Playback position"
+                      /><span id="time"></span>
+                    </div>
+                    <div class="transport">
+                      <label for="level">Volume</label
+                      ><input id="level" type="range" min="0" max="100" step="1" value="25" /><output
+                        id="levelValue"
+                        for="level"
+                        >25%</output
+                      >
+                    </div>
+                    <p>
+                      48 kHz preview of the filters and preamp. Match the listening level using the volume control.
+                      The instrument’s limiter and other master effects are separate.
+                    </p>
+                    <button id="clearFile">Remove file</button>
+                  </div>
+                  <p id="listenStatus" role="status"></p>
+                </details>
               </div>
             </div>
-            <label id="include"
-              ><input type="checkbox" checked id="studio" /> Include other studio headphones</label
-            >
             <div class="download">
-              <button class="button primary" disabled id="download">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" /></svg
-                >Download .dkmod
+              <button class="button primary" id="install" disabled>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 19V3m-3 3 3-3 3 3M12 16l-6-4V9m6 4 6-4V7" />
+                  <circle cx="12" cy="20" r="2" />
+                  <circle cx="6" cy="8" r="1.5" />
+                  <path d="M17 5h2v2h-2z" /></svg
+                >Install via USB
               </button>
+              <button class="button" disabled id="download">Download .dkmod</button>
               <button class="button" id="share" aria-label="Copy link to selected preset" title="Copy preset link">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="m9 15 6-6m-5-2 3-3a5 5 0 0 1 7 7l-3 3m-3 3-3 3a5 5 0 0 1-7-7l3-3" />
@@ -129,39 +237,21 @@
             <div id="status" role="status"></div>
             <button id="next" hidden>How to install →</button>
             <input readonly hidden id="url" aria-label="Preset link" />
-            <p class="caption" id="summary"></p>
-            <details>
-              <summary>What's in my download?</summary>
-              <ol id="bank"></ol>
-              <p>Only install one AutoEQ bank. Changing banks can change how saved kits sound.</p>
-            </details>
             <p class="source">
-              Your browser builds the file locally from <a id="source" target="_blank" rel="noopener">AutoEq</a>.
-              Share the preset link to help someone build their own copy.
+              Based on <a id="source" target="_blank" rel="noopener">AutoEq</a>. Your link includes the target and
+              tuning. Files are built locally for your headset.
             </p>
           </div>
         </article>
       </div>
-      <section id="starter" class="setup panel">
-        <h2 class="legend">Starter mod</h2>
-        <p>
-          Flat plus seven original tones, with no headphone data. Use the .dkmod for Workbench. Prebuilt .dkm files
-          target Digikit 0.17.3 only.
-        </p>
-        <div class="alternates">
-          <a download href="downloads/autoeq-starter.dkmod">Starter .dkmod</a>
-          <a download href="downloads/autoeq-starter-dn2.dkm">Digitone II .dkm</a>
-          <a download href="downloads/autoeq-starter-dt2.dkm">Digitakt II .dkm</a>
-        </div>
-      </section>
       <section class="setup panel">
-        <h2 class="legend">Already installed?</h2>
+        <h2 class="legend">On the instrument</h2>
         <p>
-          Open <b>FUNC + FX</b>, then move down to <b>AEQ</b>. Turn encoder <b>A</b> (PROF) until the name matches.
-          Use presets already in your bank without reinstalling.
+          Lower the volume. Open <b>FUNC + FX</b>, then move down to <b>AEQ</b>. Turn <b>A</b> right for your
+          headset or left for <b>Flat</b>. Change headphones by installing a new correction.
         </p>
         <p>
-          For a full list, open <b>Settings → Digikit → Modules</b>, highlight AutoEQ and press
+          For full names, open <b>Settings → Digikit → Modules</b>, highlight AutoEQ and press
           <b>Right → Settings</b>. Highlight a name with the arrows, then press <b>Yes</b>. The starred choice
           becomes the default for new kits after restart.
         </p>
@@ -174,9 +264,14 @@
     <footer>
       <div class="wrap foot">
         <div>
-          AutoEQ by tak · <a href="https://github.com/ElekLabs/digikit">digikit by Em D</a> ·
-          <a href="https://github.com/Cartasiane/autoeq-digikit">Source &amp; license</a> ·
-          <a href="downloads/SHA256SUMS">Starter checksums</a>
+          AutoEQ by tak · USB tools derived from
+          <a
+            href="https://github.com/ElekLabs/digikit"
+            title="digikit by Em D - https://github.com/ElekLabs/digikit"
+            >digikit by Em D</a
+          >
+          ·
+          <a href="https://github.com/Cartasiane/autoeq-digikit">Source &amp; license</a>
         </div>
         <fieldset>
           <legend>Phosphor</legend>
@@ -185,34 +280,77 @@
         </fieldset>
       </div>
     </footer>
-    <dialog class="window" aria-labelledby="guide">
+
+    <dialog id="guideDialog" class="window" aria-labelledby="guide">
       <form method="dialog"><button aria-label="Close guide">×</button></form>
       <h2 id="guide">Install AutoEQ</h2>
       <p>
-        For Digitone II 1.12 or Digitakt II 1.17 already running Digikit with the FX service. Tested in emulation.
-        No firmware included.
+        For Digitone II 1.12 and Digitakt II 1.17 with Digikit already installed. Browser builds support Digikit
+        0.17.1–0.17.x with existing system files and 0.20.x. No firmware is included.
       </p>
       <ol>
-        <li>Choose a model and download <b id="file"></b>. Leave the file intact.</li>
         <li>
-          Open <b>Transfer → Modules</b> in
-          <a href="https://github.com/ElekLabs/digikit#readme" target="_blank" rel="noopener">Digikit Workbench</a>
-          on your computer. Choose <b>Import .dkm / .dkmod</b> and select your file. Use the desktop app with its
-          module compiler. The web Transfer page may hide imported packages.
+          Open this page in desktop Chrome or Edge. Choose your exact headphones and adjust the EQ if you like.
         </li>
         <li>
-          Connect your instrument by USB and select it as the target. Under <b>Effects</b>, select <b>autoeq</b>.
-          Enable <b>load at boot</b> to keep it active after restart. Choose <b>Install</b>, then <b>Load</b>.
+          Connect your instrument by USB, enable USB MIDI, and close other transfer tools. Choose
+          <b>Install via USB → Connect</b>. Allow MIDI with SysEx.
         </li>
         <li>
-          Lower the volume and open <b>FUNC + FX → AEQ</b>. Look for <b id="guideName"></b> above PROF. Saved kits
-          and your saved default take priority. Turn encoder A to change it.
+          Review the device and correction. Save your current AutoEQ if offered. Choose <b>Install</b>. Leave USB
+          connected until verification finishes.
+        </li>
+        <li>
+          Lower the volume, then choose <b>Load now</b>. To keep AutoEQ after restarting, select it in
+          <b>Settings → Digikit → Modules</b> and apply your selection.
+        </li>
+        <li>
+          On <b>FUNC + FX → AEQ</b>, look for <b id="guideName"></b> above PROF. Check saved kits after replacing
+          an older preset.
         </li>
       </ol>
-      <p>
-        Already in the library? Keep your previous file, then remove the old library entry before importing. Saved
-        kits store positions, so replacing a bank may change their sound.
+      <details id="manual">
+        <summary>Install a downloaded file</summary>
+        <p>
+          Keep <b id="file"></b> intact. In desktop Digikit Workbench, use
+          <b>Transfer → Modules → Import .dkm / .dkmod</b>. Choose AutoEQ under Effects, then Install and Load. Use
+          a compiler matching your runtime.
+        </p>
+      </details>
+    </dialog>
+    <dialog id="usb" class="window" aria-labelledby="usbTitle">
+      <form method="dialog"><button id="usbClose" aria-label="Close installer">×</button></form>
+      <span class="micro">AutoEQ · USB MIDI</span>
+      <h2 id="usbTitle">Install via USB</h2>
+      <div class="usbCard">
+        <strong id="usbName"></strong>
+        <p id="usbTune"></p>
+      </div>
+      <p class="usbMessage" id="usbStatus" role="status"></p>
+      <div id="ports" hidden></div>
+      <div id="deviceInfo" hidden>
+        <dl>
+          <dt>Instrument</dt>
+          <dd id="instrument"></dd>
+          <dt>Digikit</dt>
+          <dd id="runtime"></dd>
+          <dt>Files</dt>
+          <dd id="writes"></dd>
+        </dl>
+        <p class="caution" id="replace" hidden></p>
+        <a id="backup" hidden>Download previous AutoEQ</a>
+      </div>
+      <progress id="usbProgress" max="1" value="0" aria-label="USB installation progress" hidden></progress>
+      <p id="activateHelp" hidden>
+        To keep it active after a restart, select AutoEQ in <b>Settings → Digikit → Modules</b> and apply. Check
+        the name on <b>FUNC + FX → AEQ</b>.
       </p>
+      <div class="usbActions">
+        <button class="button primary" id="connect">Connect</button>
+        <button class="button primary" id="commit" hidden>Install</button>
+        <button class="button primary" id="activate" hidden>Load now</button>
+        <button class="button" id="finish">Cancel</button>
+      </div>
     </dialog>
   </body>
 </html>

@@ -55,9 +55,9 @@ test('DN2 standalone AutoEQ boots, displays the selected default and follows enc
     await capture('initial');
     const initial = await kit.raw(0);
     console.log('Initial PROF', initial);
-    expect(Math.round((initial * 7) / 32512)).toBe(Number(process.env.AEQ_DEFAULT || 0));
+    expect(Math.round(initial / 32512)).toBe(Number(process.env.AEQ_DEFAULT || 1));
     if (!process.env.AEQ_MENU_ONLY)
-      for (const [slot, raw] of [0, 18, 36, 54, 73, 91, 109, 127].entries()) {
+      for (const [slot, raw] of [0, 127].entries()) {
         // Use single turns. Large acceleration bursts can jump over an entire preset.
         let current = await kit.raw(0);
         for (let turns = 0; turns < 200 && Math.abs(current / 256 - raw) > 3; turns++) {
@@ -70,7 +70,7 @@ test('DN2 standalone AutoEQ boots, displays the selected default and follows enc
           current = await kit.raw(0);
         }
         console.log('slot', slot, 'value', current);
-        expect(Math.round((current * 7) / 32512)).toBe(slot);
+        expect(Math.round(current / 32512)).toBe(slot);
         await capture('turn-' + slot);
         await waitClock(clock, 1300);
         await capture('slot-' + slot);
@@ -86,11 +86,11 @@ test('DN2 standalone AutoEQ boots, displays the selected default and follows enc
     await keys('modules', 'DOWN', 'DOWN', 'DOWN', 'YES');
     await keys('panel', 'RIGHT', 'DOWN');
     await keys('names', 'YES');
-    await keys('highlight', 'DOWN', 'DOWN', 'DOWN');
+    await keys('highlight', 'DOWN');
     await keys('save', 'YES');
     await keys('saved', 'YES');
-    const preference = 'tak/autoeq/preset-v1';
-    expect(settingsValue(await readSettingsRecord(dk), preference)).toEqual(new Uint8Array([2]));
+    const preference = 'tak/autoeq/mode-v2';
+    expect(settingsValue(await readSettingsRecord(dk), preference)).toEqual(new Uint8Array([0]));
     expect(await kit.raw(0)).toBe(live);
     await check();
     const before = Number((await session.status()).epoch);
@@ -110,10 +110,10 @@ test('DN2 standalone AutoEQ boots, displays the selected default and follows enc
       (modules) => modules.some((m) => m.name === 'tak/autoeq' && m.effects[0]?.running),
       { emulatedMs: 30000, intervalMs: 500, retry: true, message: 'AutoEQ loaded on restart' },
     );
-    expect(settingsValue(await readSettingsRecord(next), preference)).toEqual(new Uint8Array([2]));
+    expect(settingsValue(await readSettingsRecord(next), preference)).toEqual(new Uint8Array([0]));
     await effectPage(rt);
     await capture('restart');
-    expect(Math.round(((await kit.raw(0)) * 7) / 32512)).toBe(2);
+    expect(Math.round((await kit.raw(0)) / 32512)).toBe(0);
     await session.expectNoFault('after AutoEQ restart');
   } finally {
     await rt?.close();
