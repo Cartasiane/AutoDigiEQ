@@ -7,6 +7,7 @@ const { createHash } = require('node:crypto');
 const { crc32 } = require('node:zlib');
 const EQ = require('../docs/eq.js');
 const Pack = require('../docs/pack.js');
+const Panel = require('../docs/panel.js');
 const template = require('../docs/template.js');
 const Tune = require('../docs/tune.js');
 const Device = require('../docs/device.js');
@@ -73,7 +74,9 @@ test('the parser rejects broken files instead of substituting a flat response', 
     synthetic.replace('Q 1.1', 'Q 0'),
     synthetic + '\n# include code',
     'Preamp: 0 dB\n' +
-      Array.from({ length: 11 }, (_, i) => 'Filter ' + (i + 1) + ': ON PK Fc 800 Hz Gain 0 dB Q 1').join('\n'),
+      Array.from({ length: 11 }, (_, i) => 'Filter ' + (i + 1) + ': ON PK Fc 800 Hz Gain 0 dB Q 1').join(
+        '\n',
+      ),
   ])
     assert.throws(() => EQ.parse(s));
 });
@@ -141,15 +144,16 @@ function unzip(buf) {
 
 const example = { ...EQ.index(fixture)[1], ...EQ.parse(synthetic) };
 const knobs = { bass: 3, mids: -1, treble: 2, strength: 85 };
-test('only one chosen model and Flat are generated, with valid labels', () => {
+test('one model plus Flat still works as a two-item list', () => {
   for (const p of EQ.index(fixture)) {
     const names = Pack.names(p);
-    assert.match(names, /frame_count = 2/);
+    assert.match(names, /\.count = 2,/);
     assert.ok(p.menu.length <= 21);
-    assert.notDeepEqual(Pack.frame(p.label), Pack.frame(EQ.flat.label));
+    assert.notDeepEqual(Panel.frame(Panel.list(p), 0), Panel.frame(Panel.list(p), 1));
     assert.ok(names.includes('"* ' + p.menu + '"'));
   }
-  for (const lines of [[], ['a'], ['LONGER'], ['A', 'B', 'C'], ['*']]) assert.throws(() => Pack.frame(lines));
+  for (const lines of [[], ['a'], ['LONGER'], ['A', 'B', 'C'], ['*']])
+    assert.throws(() => Panel.label({ ...example, label: lines }));
   for (const menu of ['FLAT', 'A"', '\\', ' '.repeat(21), 'A'.repeat(22)])
     assert.throws(() => Pack.names({ ...example, menu }));
   assert.throws(() => Pack.table(EQ.flat));
@@ -181,7 +185,14 @@ test('tone settings have fixed frequencies, safe ranges and a shareable round tr
   const off = Tune.apply(example, { ...Tune.defaults, strength: 0 });
   assert.equal(Math.abs(off.preamp), 0);
   assert(off.bands.every((b) => b === EQ.identity));
-  assert.equal(Tune.apply(example).preamp, -4);
+  // The stored float32 peak exceeds 3 dB by about two millionths.
+  // Preserve a full dB of margin by rounding attenuation up to the next tenth.
+  const reference = Tune.apply(example);
+  const exact = dbAt(reference.bands[0], 2000);
+  assert.ok(exact > 3 && exact < 3.00001);
+  assert.ok(Math.abs(reference.boost - exact) < 1e-7);
+  assert.equal(reference.preamp, -4.1);
+  assert.equal(Tune.apply({ ...example, preamp: -5 }).preamp, -5);
   assert.throws(() => Tune.apply({ ...example, filters: Array(10).fill(['PK', 500, 12, 1]) }));
 });
 
@@ -240,7 +251,7 @@ test('source package is deterministic and includes only the chosen profile, tuni
   assert.equal(bank[1].preampDb, p.preamp);
   assert.match(files.get('src/module.c').toString(), /#define AUTODIGIEQ_DEFAULT 1/);
   assert.match(files.get('module.toml').toString(), /^name = "AutoDigiEQ"$/m);
-  assert.match(files.get('module.toml').toString(), /^id = "autodigieq"$/m);
+  assert.match(files.get('module.toml').toString(), /^id = "autodigieq_set"$/m);
   assert.match(files.get('module.toml').toString(), /^id = "tak\/autodigieq"$/m);
   assert.match(files.get('package.toml').toString(), /^id = "tak\/autodigieq"$/m);
   assert.match(files.get('src/module.c').toString(), /"AutoDigiEQ", "ADQ"/);
@@ -248,9 +259,9 @@ test('source package is deterministic and includes only the chosen profile, tuni
   const table = files.get('src/dsp/profiles_gen.inc').toString();
   assert.equal(table, Pack.table(p));
   const words = [...table.matchAll(/= 0x([0-9a-f]{8});/g)].map((m) => Buffer.from(m[1], 'hex').readFloatBE());
-  assert.equal(words.length, 132);
+  assert.equal(words.length, 8 * 96);
   assert.deepEqual(words.slice(0, 66), [1, ...Array(13).fill(EQ.identity).flat()]);
-  assert.deepEqual(words.slice(66), [
+  assert.deepEqual(words.slice(96, 96 + 66), [
     Math.fround(10 ** (p.preamp / 20)),
     ...p.bands.flat(),
     ...Array(9).fill(EQ.identity).flat(),
@@ -271,7 +282,7 @@ test('SDK engines are incomplete until the model is chosen and only data and che
     const data = await Device.build(key, p);
     const h = Device.header(data);
     assert.equal(h.name, 'tak/autodigieq');
-    assert.equal(h.version, 0x202);
+    assert.equal(h.version, 0x300);
     assert.ok(Buffer.from(data).includes(Buffer.from('AutoDigiEQ\0')));
     assert.equal(h.runtime >>> 8, Number(key.slice(4)));
     assert.equal(await Device.valid(data), true);

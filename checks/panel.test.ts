@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { readSettingsRecord, settingsValue } from '@digi/dk-session';
 import { emulatorDk, pollEmulated } from '@digi/regression/runtime/waits.ts';
 import fs from 'node:fs';
@@ -12,11 +13,20 @@ import { effectPage, pageKit } from '@digi/regression/runtime/fx-pages-ui.ts';
 import { encoder, waitClock } from '@digi/test-support';
 import { expect, test } from 'vitest';
 
-test('DN2 standalone AutoDigiEQ boots, displays the selected default and follows encoder A', async () => {
+test('DN2 standalone AutoDigiEQ boots, displays the selected default and follows encoder E', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'adq-card-'));
   const out = process.env.ADQ_ARTIFACTS!;
   const services = process.env.ADQ_SERVICES!;
   const preset = { name: 'modules/fx/autodigieq.dkm', file: process.env.ADQ_DKM! };
+  const dkm = fs.readFileSync(preset.file);
+  const engines = createRequire(import.meta.url)(path.join(process.env.ADQ_ROOT!, 'docs/engines.js'));
+  const offset = engines['dn2-' + (dkm.readUInt32BE(48) >>> 8)].offsets.panel;
+  const count = dkm.readUInt32BE(offset);
+  expect(count).toBeGreaterThanOrEqual(2);
+  expect(count).toBeLessThanOrEqual(8);
+  const expected = new Uint8Array(8);
+  expected.set(dkm.subarray(offset + 4, offset + 8));
+  const slotAt = (raw: number) => Math.round((raw * (count - 1)) / 32512);
   let rt;
   try {
     const card = await buildCard('dn2', {
@@ -49,33 +59,54 @@ test('DN2 standalone AutoDigiEQ boots, displays the selected default and follows
     };
     await check();
     await effectPage(rt);
-    const capture = async (label: string) => {
+    const capture = async (label: string, slot?: number) => {
       fs.writeFileSync(path.join(out, label + '.png'), await session.framePng());
+      if (slot === undefined) return;
+      // Compare the entire visible preset list with its compiled glyph while
+      // turning and after settling. Stock value overlays can mask outer rows.
+      const frame = await session.frameBytes();
+      const diffs: string[] = [];
+      const firstColumn = offset + 8 + 8 * 24 + 44 * 4 * slot;
+      for (let col = 0; col < 44; col++) {
+        const expectedColumn = dkm.readUInt32BE(firstColumn + col * 4);
+        const x = 15 + col;
+        for (let y = 37; y <= 56; y++) {
+          const actual = (frame[7 - (y >> 3) + x * 8]! >>> (y & 7)) & 1;
+          if (actual !== ((expectedColumn >>> (63 - y)) & 1)) diffs.push(x + ',' + y);
+        }
+      }
+      expect(diffs, label + ' list pixel mismatches').toEqual([]);
     };
-    await capture('initial');
-    const initial = await kit.raw(0);
-    console.log('Initial PROF', initial);
-    expect(Math.round(initial / 32512)).toBe(Number(process.env.ADQ_DEFAULT || 1));
+    await capture('initial', Number(process.env.ADQ_DEFAULT || 1));
+    const initial = await kit.raw(4);
+    console.log('Initial E', initial, 'presets', count);
+    expect(slotAt(initial)).toBe(Number(process.env.ADQ_DEFAULT || 1));
     if (!process.env.ADQ_MENU_ONLY)
-      for (const [slot, raw] of [0, 127].entries()) {
+      for (let slot = 0; slot < count; slot++) {
+        const raw = (127 * slot) / (count - 1);
         // Use single turns. Large acceleration bursts can jump over an entire preset.
-        let current = await kit.raw(0);
+        let current = await kit.raw(4);
         for (let turns = 0; turns < 200 && Math.abs(current / 256 - raw) > 3; turns++) {
           const delta = raw - current / 256;
           await session.client.inputTurn(
-            encoder('ENC A'),
+            encoder('ENC E'),
             Math.sign(delta) * Math.min(4, Math.ceil(Math.abs(delta))),
           );
           await waitClock(clock, 65);
-          current = await kit.raw(0);
+          current = await kit.raw(4);
         }
         console.log('slot', slot, 'value', current);
-        expect(Math.round(current / 32512)).toBe(slot);
-        await capture('turn-' + slot);
-        await waitClock(clock, 1300);
-        await capture('slot-' + slot);
+        expect(slotAt(current)).toBe(slot);
+        await capture('turn-' + slot, slot);
+        await waitClock(clock, 4200);
+        await capture('slot-' + slot, slot);
       }
-    const live = await kit.raw(0);
+    const live = await kit.raw(4);
+    await kit.maximum('ENC C', 2);
+    expect(await kit.raw(2)).toBe(32512);
+    await waitClock(clock, 4200);
+    await capture('boost', slotAt(live));
+    expect(await kit.raw(4)).toBe(live);
     await openDigikitMenu(rt, { holdMs: 40, gapMs: 60 });
     const keys = async (name: string, ...buttons: string[]) => {
       for (const k of buttons) await rt.ui.tap(k, { holdMs: 40, until: { ms: 140, why: 'menu redraw' } });
@@ -89,9 +120,9 @@ test('DN2 standalone AutoDigiEQ boots, displays the selected default and follows
     await keys('highlight', 'DOWN');
     await keys('save', 'YES');
     await keys('saved', 'YES');
-    const preference = 'tak/autodigieq/headset-default';
-    expect(settingsValue(await readSettingsRecord(dk), preference)).toEqual(new Uint8Array([0]));
-    expect(await kit.raw(0)).toBe(live);
+    const preference = 'tak/autodigieq/preset-set';
+    expect(settingsValue(await readSettingsRecord(dk), preference)).toEqual(expected);
+    expect(await kit.raw(4)).toBe(live);
     await check();
     const before = Number((await session.status()).epoch);
     await dk.restart();
@@ -110,10 +141,10 @@ test('DN2 standalone AutoDigiEQ boots, displays the selected default and follows
       (modules) => modules.some((m) => m.name === 'tak/autodigieq' && m.effects[0]?.running),
       { emulatedMs: 30000, intervalMs: 500, retry: true, message: 'AutoDigiEQ loaded on restart' },
     );
-    expect(settingsValue(await readSettingsRecord(next), preference)).toEqual(new Uint8Array([0]));
+    expect(settingsValue(await readSettingsRecord(next), preference)).toEqual(expected);
     await effectPage(rt);
-    await capture('restart');
-    expect(Math.round((await kit.raw(0)) / 32512)).toBe(0);
+    await capture('restart', 0);
+    expect(slotAt(await kit.raw(4))).toBe(0);
     await session.expectNoFault('after AutoDigiEQ restart');
   } finally {
     await rt?.close();

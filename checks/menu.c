@@ -5,8 +5,8 @@
 #include <string.h>
 #include "module.c"
 
-static uint8_t stored;
-static int read_result, write_result, unavailable, count, last, knob, start, writes, notice;
+static uint32_t stored[2];
+static int read_result, write_result, unavailable, menu_count, last, knob, start, writes, notice;
 static dk_ui_action_fn *actions[AUTODIGIEQ_PROFILES];
 static void *context;
 static int handles[6];
@@ -21,16 +21,16 @@ int32_t dk_settings_open(dk_module_ctx *ctx, dk_settings **out) {
     return unavailable == 2 ? DK_E_MISSING : DK_OK;
 }
 int32_t dk_settings_get(dk_settings *s, const char *k, void *v, uint32_t cap) {
-    assert(s == HANDLE(dk_settings, 1) && !strcmp(k, "headset-default") && cap == 1);
-    if (read_result == 1) *(uint8_t *)v = stored;
+    assert(s == HANDLE(dk_settings, 1) && !strcmp(k, "preset-set") && cap == sizeof(stored));
+    if (read_result == sizeof(stored)) memcpy(v, stored, sizeof(stored));
     return read_result;
 }
 int32_t dk_settings_put(dk_settings *s, const char *k, const void *v, uint32_t n) {
-    assert(s == HANDLE(dk_settings, 1) && !strcmp(k, "headset-default") && n == 1);
+    assert(s == HANDLE(dk_settings, 1) && !strcmp(k, "preset-set") && n == sizeof(stored));
     writes++;
     if (write_result == DK_OK) {
-        stored = *(const uint8_t *)v;
-        read_result = 1;
+        memcpy(stored, v, sizeof(stored));
+        read_result = sizeof(stored);
     }
     return write_result;
 }
@@ -43,7 +43,7 @@ void dk_ui_menu_add_text(dk_ui_menu *m, const char *text) {
     assert(strlen(text) < DK_UI_ROW);
 }
 void dk_ui_menu_add_action(dk_ui_menu *m, const char *text, dk_ui_action_fn *fn, void *arg, int32_t i) {
-    assert(i == count++ && i < AUTODIGIEQ_PROFILES && arg == m);
+    assert(i == menu_count++ && i < AUTODIGIEQ_PROFILES && arg == m);
     assert(strlen(text) < DK_UI_ROW && strlen(text) > 0);
     if (text[0] == '*') { assert(last == -1); last = i; }
     actions[i] = fn;
@@ -51,7 +51,7 @@ void dk_ui_menu_add_action(dk_ui_menu *m, const char *text, dk_ui_action_fn *fn,
 }
 void dk_ui_menu_refresh(dk_ui_menu *m) {
     last = -1;
-    count = 0;
+    menu_count = 0;
     dk_module.menu(NULL, m);
 }
 dk_fx *dk_fx_add(dk_module_ctx *ctx, uint32_t id, const char *name, const char *tab) {
@@ -68,22 +68,38 @@ dk_page *dk_fx_add_page(dk_fx *fx, const char *name, const char *tab) {
 }
 dk_param *dk_fx_page_add_param(dk_page *p, const char *name, const char *abbr, uint32_t kind,
                                float lo, float hi, float def) {
-    const char *shorts[] = {"PROF","PRE","AMT","LIM"};
-    assert(knob < 4 && !strcmp(abbr, shorts[knob]));
-    assert(lo <= def && def <= hi);
-    if (knob++ == 0) { assert(lo == 0 && hi == 1); start = (int)def; }
+    const char *shorts[] = {" ", " ", "BASS", "AMT", " ", " ", "PRE"};
+    assert(knob < AUTODIGIEQ_KNOBS && !strcmp(abbr, shorts[knob]));
+    assert(lo < hi && lo <= def && def <= hi);
+    if (knob == AUTODIGIEQ_PROF_WORD) {
+        assert(lo == 0 && hi == preset_data.count - 1);
+        start = (int)def;
+    } else if (knob == AUTODIGIEQ_BASS_WORD) {
+        assert(lo == 0 && hi == 6 && def == 0);
+    } else if (knob == AUTODIGIEQ_PRE_WORD) {
+        assert(lo == -6.4f && hi == 6.3f && def == 0 && kind == DK_BIPOLAR);
+    } else if (knob == AUTODIGIEQ_AMT_WORD) {
+        assert(lo == 0 && hi == 1 && def == 1);
+    }
+    knob++;
     return HANDLE(dk_param, 4);
 }
 void dk_fx_param_set_glyph(dk_param *p, const dk_glyph *g) {
-    assert(knob == 1 && g->w <= 26 && g->h <= 17 && g->frame_count == AUTODIGIEQ_PROFILES);
+    const unsigned frames[] = {1, 1, 13, 0, preset_data.count, 1, 0};
+    unsigned n = frames[knob - 1];
+    assert(g->w <= 64 && g->h <= 32 && g->frame_count == n && g->frames);
+    if (knob - 1 == AUTODIGIEQ_PROF_WORD) {
+        assert(g->w == 44 && g->h == 32);
+        for (unsigned i = 0; i < g->w * n; ++i) assert(!(g->frames[i] & 0xf800007f));
+    }
     for (int raw = 0; raw <= 32512; raw++)
-        assert(dk_glyph_frame_at(g, raw, 0, 32512) == (unsigned)(raw + 16256) / 32512);
+        assert(dk_glyph_frame_at(g, raw, 0, 32512) == ((unsigned)raw * (n - 1) + 16256) / 32512);
 }
 static void boot(int expected) {
     knob = 0;
-    assert(dk_module.init(NULL) == DK_OK && knob == 4 && start == expected);
+    assert(dk_module.init(NULL) == DK_OK && knob == AUTODIGIEQ_KNOBS && start == expected);
     dk_ui_menu_refresh(HANDLE(dk_ui_menu, 5));
-    assert(count == (unavailable ? 0 : 2));
+    assert(menu_count == (unavailable ? 0 : (int)preset_data.count));
     assert(last == (unavailable ? -1 : expected));
 }
 int main(int argc, char **argv) {
@@ -91,26 +107,31 @@ int main(int argc, char **argv) {
     int initial = atoi(argv[1]);
     read_result = DK_E_SET_NOKEY;
     boot(initial);
-    for (int i = 0; i < 2; ++i) {
+    const int n = (int)preset_data.count;
+    assert(n >= 2 && n <= AUTODIGIEQ_PROFILES);
+    for (int i = 0; i < n; ++i) {
         actions[i](context, i);
-        assert(stored == i && last == i && notice == 1);
+        assert(stored[0] == preset_data.id && stored[1] == i && last == i && notice == 1);
         boot(i);
     }
     choose(context, -1);
-    choose(context, 2);
-    assert(writes == 2);
+    choose(context, n);
+    assert(writes == n);
     write_result = DK_E_SET_FULL;
     actions[0](context, 0);
-    assert(last == 1 && stored == 1 && notice == -1);
-    boot(1);
-    for (int i = 2; i <= 255; i++) { stored = i; boot(initial); }
-    read_result = 0;
+    assert(last == n - 1 && stored[1] == n - 1 && notice == -1);
+    boot(n - 1);
+    for (int i = n; i <= 255; i++) { stored[1] = i; boot(initial); }
+    stored[1] = 0;
+    stored[0] ^= 1;
     boot(initial);
+    stored[0] = preset_data.id;
+    for (read_result = 0; read_result < (int)sizeof(stored); read_result++) boot(initial);
     read_result = DK_E_SET_OFF;
     boot(initial);
     unavailable = 1;
     boot(initial);
     unavailable = 2;
     boot(initial);
-    printf("PASS startup preset %d\n", initial);
+    printf("PASS %d presets, initial slot %d\n", n, initial);
 }

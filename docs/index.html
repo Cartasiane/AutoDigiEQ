@@ -13,19 +13,22 @@
     <meta name="theme-color" content="#0f0f13" />
     <title>AutoDigiEQ for Digikit · Headphone presets</title>
     <link rel="icon" href="mark.svg" />
-    <link rel="stylesheet" href="style.css?v=0.2.2" />
-    <script defer src="eq.js?v=0.2.2"></script>
-    <script defer src="pack.js?v=0.2.2"></script>
-    <script defer src="template.js?v=0.2.2"></script>
-    <script defer src="tune.js?v=0.2.2"></script>
-    <script defer src="targets.js?v=0.2.2"></script>
-    <script defer src="engines.js?v=0.2.2"></script>
-    <script defer src="device.js?v=0.2.2"></script>
-    <script defer src="digikit.js?v=0.2.2"></script>
-    <script defer src="transfer.js?v=0.2.2"></script>
-    <script defer src="install.js?v=0.2.2"></script>
-    <script defer src="listen.js?v=0.2.2"></script>
-    <script defer src="app.js?v=0.2.2"></script>
+    <link rel="stylesheet" href="style.css?v=0.3.0" />
+    <script defer src="eq.js?v=0.3.0"></script>
+    <script defer src="template.js?v=0.3.0"></script>
+    <script defer src="tune.js?v=0.3.0"></script>
+    <script defer src="panel.js?v=0.3.0"></script>
+    <script defer src="set-link.js?v=0.3.0"></script>
+    <script defer src="pack.js?v=0.3.0"></script>
+    <script defer src="targets.js?v=0.3.0"></script>
+    <script defer src="engines.js?v=0.3.0"></script>
+    <script defer src="device.js?v=0.3.0"></script>
+    <script defer src="digikit.js?v=0.3.0"></script>
+    <script defer src="transfer.js?v=0.3.0"></script>
+    <script defer src="install.js?v=0.3.0"></script>
+    <script defer src="listen.js?v=0.3.0"></script>
+    <script defer src="screen.js?v=0.3.0"></script>
+    <script defer src="app.js?v=0.3.0"></script>
   </head>
   <body>
     <a class="skip" href="#search">Skip to search</a>
@@ -41,7 +44,7 @@
       </div>
       <div class="wrap bar">
         <nav>
-          <button id="help">Install guide</button
+          <button id="screenHelp">FX screen</button><button id="help">Install guide</button
           ><a href="https://github.com/ElekLabs/digikit#readme" target="_blank" rel="noopener">Digikit ↗</a>
         </nav>
         <span class="micro" id="version"></span>
@@ -51,12 +54,20 @@
       <div class="intro">
         <span class="micro">Headphone EQ for Digikit</span>
         <h1>Choose your headphones</h1>
-        <p>Fine-tune your sound, then install over USB on a Digitone II or Digitakt II running Digikit.</p>
+        <p>Tune up to seven pairs and install over USB on Digitone II or Digitakt II with Digikit.</p>
       </div>
       <noscript>Enable JavaScript to select a headset and build AutoDigiEQ.</noscript>
       <div class="workspace">
         <section class="library panel" aria-label="Headphone library" id="library">
           <h2 class="legend">01 · Headphones</h2>
+          <div id="setBar" hidden>
+            <div class="setHeader">
+              <h3 class="micro">Your set <span id="setCount"></span></h3>
+              <span>Flat included</span>
+            </div>
+            <ol id="setList" aria-label="Headphones in your install"></ol>
+            <p class="caption">New kits start with the first pair unless you save a different default. Select a name to tune it.</p>
+          </div>
           <div class="search">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="10" cy="10" r="7" />
@@ -82,12 +93,12 @@
           </div>
           <button hidden id="more">Show more</button>
           <p class="note">
-            Check impedance, pads and noise cancellation mode. The same model can have several measurements.
+            Check the pads, impedance and noise cancellation mode. Choose a measurement to see its EQ.
           </p>
         </section>
         <article id="detail" class="panel window" tabindex="-1" aria-label="Selected preset">
           <span class="legend">02 · Your sound</span>
-          <button id="change">← Change headphones</button>
+          <button id="change">← All headphones</button>
           <div id="welcome">
             <svg
               class="headphones"
@@ -111,7 +122,7 @@
               <path d="M129 89v7m7 -17v27m7 -36v44m7 -29v14m7 -22v29m7 -22v16m7 -12v7" />
             </svg>
             <h2 id="prompt" aria-live="polite">Choose a model to begin</h2>
-            <p>See its correction curve, adjust the sound and compare it with your own music.</p>
+            <p>Fine-tune each pair, compare with your own music and use <b>Add to set</b> to keep several presets together. Flat is always included.</p>
             <div class="usbHint"><b>USB install</b><span>Desktop Chrome or Edge · MIDI with SysEx</span></div>
           </div>
           <div id="selection" hidden>
@@ -122,9 +133,11 @@
                   <h2 id="model"></h2>
                   <div id="variant"></div>
                 </div>
-                <div class="oled">
-                  <span class="sr">Instrument display</span>
-                  <span id="screen"></span><span class="sr">above</span><b>PROF</b>
+                <div class="setActions">
+                  <button class="button" id="addSet" disabled>Add to set</button>
+                  <button type="button" id="editName" aria-label="Edit the instrument preset name" disabled>
+                    <span id="screen"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16 16 4l4 4L8 20l-5 1zM14 6l4 4"/></svg>
+                  </button>
                 </div>
               </div>
               <p id="loading" role="status">Loading correction…</p>
@@ -220,6 +233,7 @@
                 </details>
               </div>
             </div>
+            <div id="included" class="caption" role="status"></div>
             <div class="download">
               <button class="button primary" id="install" disabled>
                 <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -230,7 +244,7 @@
                 >Install via USB
               </button>
               <button class="button" disabled id="download">Download .dkmod</button>
-              <button class="button" id="share" aria-label="Copy link to selected preset" title="Copy preset link">
+              <button class="button" id="share" aria-label="Copy link with headphones and tuning" title="Copy link with headphones and tuning">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="m9 15 6-6m-5-2 3-3a5 5 0 0 1 7 7l-3 3m-3 3-3 3a5 5 0 0 1-7-7l3-3" />
                 </svg>
@@ -240,27 +254,45 @@
             <button id="next" hidden>How to install →</button>
             <input readonly hidden id="url" aria-label="Preset link" />
             <p class="source">
-              <a id="source" target="_blank" rel="noopener">Measurement source</a>. Your link includes the target
-              and tuning. Files are built locally for your headset.
+              <a id="source" target="_blank" rel="noopener">Measurement source</a>. The link saves your selections and tuning. Files are built locally.
             </p>
           </div>
         </article>
       </div>
-      <section class="setup panel">
-        <h2 class="legend">On the instrument</h2>
-        <p>
-          Lower the volume. Open <b>FUNC + FX</b>, then move down to <b>ADQ</b>. Turn <b>A</b> right for your
-          headset or left for <b>Flat</b>. Change headphones by installing a new correction.
-        </p>
-        <p>
-          For full names, open <b>Settings → Digikit → Modules</b>, highlight <b>AUTODIGIEQ</b> and press
-          <b>Right → Settings</b>. Highlight a name with the arrows, then press <b>Yes</b>. The starred choice
-          becomes the default for new kits after restart. Use only one headphone EQ at a time.
-        </p>
-        <p>
-          Start with PRE at 0, AMT and MIX at 127, and LIM on. The correction affects the master output, including
-          your speakers. Turn MIX to 0 for bypass.
-        </p>
+      <section class="setup panel" id="fxGuide" tabindex="-1" aria-labelledby="instrumentTitle">
+        <h2 id="instrumentTitle" class="legend">03 · On the instrument</h2>
+        <div class="guideLayout">
+          <div class="preview">
+            <canvas id="fxScreen" width="128" height="64" role="img" aria-label="Preview of the ADQ page"></canvas>
+            <div class="previewControls">
+              <label for="simPreset"><kbd>E</kbd> Preset</label>
+              <select id="simPreset" disabled><option>Flat</option></select>
+              <label for="simBass"><kbd>C</kbd> Boost</label>
+              <div class="boostControl"><input type="range" id="simBass" min="0" max="6" step="0.5" value="0" disabled />
+                <output for="simBass" id="simValue">0 dB</output>
+              </div>
+            </div>
+            <p id="simGain" role="status">Choose headphones to preview your list.</p>
+            <p class="caption">Screen preview only. These controls won’t change your install or play audio.</p>
+          </div>
+          <div class="instructions">
+            <h3>FUNC + FX <span>→</span> ADQ</h3>
+            <p>Lower the volume first. AutoDigiEQ runs on the master output, including speakers and recordings.</p>
+            <dl>
+              <dt>E · Presets</dt><dd>Turn to move the arrow. The list scrolls through your headphones and Flat. Follow the arrow when the firmware flashes a number.</dd>
+              <dt>C · Bass</dt><dd>Add up to 6 dB around 105 Hz in half-dB steps. Each headphone gets automatic preamp compensation. Flat skips EQ and boost.</dd>
+              <dt>D · AMT</dt><dd>Blend in the corrected signal. Start at 127 for the full effect.</dd>
+              <dt>G · PRE</dt><dd>Trim the corrected signal in 0.1 dB steps. Start at 0. Raising it uses headroom.</dd>
+              <dt>Level · MIX</dt><dd>Set to 127 to hear the effect, including its always-on limiter. Set to 0 for full bypass.</dd>
+            </dl>
+            <details>
+              <summary>Longer names and the startup preset</summary>
+              <p>In <b>Settings → Digikit → Modules</b>, highlight <b>AUTODIGIEQ</b> and press <b>Right → Settings</b>.
+                Choose a name with the arrows and press <b>Yes</b>. The star marks the default for new kits after restart.
+                Recheck saved kits whenever you replace or reorder the set.</p>
+            </details>
+          </div>
+        </div>
       </section>
     </main>
     <footer>
@@ -283,6 +315,18 @@
       </div>
     </footer>
 
+    <dialog id="nameDialog" class="window" aria-labelledby="nameTitle">
+      <form method="dialog"><button aria-label="Cancel rename">×</button></form>
+      <h2 id="nameTitle">Instrument name</h2>
+      <p>Give this preset a short name for the ADQ page. Use up to seven letters, digits, spaces or dashes.</p>
+      <form id="nameForm">
+        <label class="sr" for="alias">Preset name</label>
+        <input id="alias" maxlength="7" autocomplete="off" spellcheck="false" required />
+        <p id="nameError" role="alert" class="problem"></p>
+        <div class="nameActions"><button id="defaultName" type="button">Use model name</button>
+          <button class="button primary" type="submit">Save name</button></div>
+      </form>
+    </dialog>
     <dialog id="guideDialog" class="window" aria-labelledby="guide">
       <form method="dialog"><button aria-label="Close guide">×</button></form>
       <h2 id="guide">Install AutoDigiEQ</h2>
@@ -292,7 +336,7 @@
       </p>
       <ol>
         <li>
-          Open this page in desktop Chrome or Edge. Choose your exact headphones and adjust the EQ if you like.
+          Open this page in desktop Chrome or Edge. Choose a model and adjust the EQ. For several pairs, use <b>Add to set</b> on each one.
         </li>
         <li>
           Connect your instrument by USB, enable USB MIDI, and close other transfer tools. Choose
@@ -303,12 +347,13 @@
           connected until verification finishes.
         </li>
         <li>
-          Lower the volume, then choose <b>Load now</b>. To keep AutoDigiEQ after restarting, go to
+          Save your project, stop playback and turn the volume down. Choose <b>Load now</b> or <b>Reload now</b>.
+          For an older layout, <b>Unload old and load new</b> briefly interrupts the effect.
+          To keep AutoDigiEQ after restarting, go to
           <b>Settings → Digikit → Modules</b>, select <b>AUTODIGIEQ</b> and apply.
         </li>
         <li>
-          On <b>FUNC + FX → ADQ</b>, look for <b id="guideName"></b> above PROF. Check saved kits after replacing
-          an older preset.
+          On <b>FUNC + FX → ADQ</b>, turn <b>E</b> until the arrow points to <b id="guideName"></b>. Check saved kits after changing the set.
         </li>
       </ol>
       <details id="manual">
@@ -326,7 +371,7 @@
       <h2 id="usbTitle">Install via USB</h2>
       <div class="usbCard">
         <strong id="usbName"></strong>
-        <p id="usbTune"></p>
+        <p id="usbTune" tabindex="0" role="region" aria-label="Selected presets and tuning"></p>
       </div>
       <p class="usbMessage" id="usbStatus" role="status"></p>
       <div id="ports" hidden></div>

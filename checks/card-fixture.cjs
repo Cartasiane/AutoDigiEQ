@@ -97,6 +97,11 @@ const mockCard = (Device, Transfer, DK) => {
       modules: async () => modules,
       loadAndWait: (p) => activate('load', p),
       reloadAndWait: (p) => activate('reload', p),
+      unloadAndWait: async (where) => {
+        jobs.push(['unload', where]);
+        modules = [];
+        return { result: 0, unloaded: true };
+      },
     };
   }
 

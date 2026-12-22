@@ -1,7 +1,7 @@
 // tak/autodigieq: 13-band stereo parametric AutoDigiEQ for headphones on the Master FX bus.
-// The planar input becomes interleaved dry and wet blocks. Each transposed direct-form II
-// section updates independent left/right delay pairs. The output blends with ramped AMT,
-// applies the selected limiter, and returns to planar layout.
+// Stereo biquads feed a ramped, headroom-compensated 105 Hz bass shelf.
+// AMT blends dry and corrected audio before the always-on soft knee.
+// The kit's native MIX controls the whole return, including the limiter.
 //
 // I3 = state record, I5 = aligned dry block base. M2 advances one stereo pair.
 // SIMD data loads/stores use aligned interleaved pairs. Profile coefficients stay scalar
@@ -71,11 +71,16 @@ _autodigieq_process:
     R0 = DM(AUTODIGIEQ_PROF_WORD, I1);
     R1 = R0 AND R9;
     COMP(R1, R10);
-    IF GT R0 = R0 XOR R0;                 // non-finite PROF -> Flat
-    R1 = 0x3f000000;                      // 0.5f, same midpoint as dk_glyph_frame_at
-    R2 = 1;
-    COMP(R0, R1);                         // signed float bits sort positives above negatives
-    IF LT R2 = R2 XOR R2;                // 0 = Flat, 1 = the chosen headset
+    IF GT R0 = R0 XOR R0;                 // non-finite slot -> Flat
+    R1 = 0;
+    R0 = MAX(R0, R1);
+    R1 = 0x40e00000;                      // at most slot 7
+    R0 = MIN(R0, R1);
+    // Round to the nearest frame, ties up. Two millionths cover FX float
+    // conversion error, well below one 8.8 encoder unit (1 / 32512).
+    R1 = 0x3f000020;
+    F0 = F0 + F1;
+    R2 = TRUNC F0;
 
     R0 = DM(AUTODIGIEQ_PRE_WORD, I1);
     R1 = R0 AND R9;
@@ -99,21 +104,20 @@ _autodigieq_process:
     R1 = 0x3f800000;                      // 1.0f
     F15 = MIN(F15, F1);                   // F15 = amt_target in [0.0f, 1.0f]
 
-    // Two 66-word records. Skip 264 bytes for the headset.
+    // Each record occupies 96 words (384 bytes).
     R0 = _adq_profiles;
-    R5 = AUTODIGIEQ_PROF_BYTES;
-    R6 = 0;
-    COMP(R2, R6);
-    IF NE R0 = R0 + R5;
+    R5 = ASHIFT R2 BY 8;
+    R6 = ASHIFT R2 BY 7;
+    R0 = R0 + R5;
+    R0 = R0 + R6;
     I4 = R0;
     R4 = DM(I4, M6);                      // profile preamp_lin, then the first section
     F3 = F3 * F4;                         // F3 = target_gain
     I1 = I4;
 
-
     // Reset the paired delay state on startup, a profile switch, or a non-finite block.
     R5 = DM(ADQ_INIT, I3);
-    R6 = 0x41455133;                      // "ADQ3" marks the 13-section state layout
+    R6 = 0x41445134;                      // "ADQ4" marks the live-shelf state layout
     COMP(R5, R6);
     IF NE JUMP _adq_reset;
     R5 = DM(ADQ_PROF, I3);
@@ -129,16 +133,22 @@ _adq_reset:
     DM(ADQ_PROF, I3) = R2;
     DM(ADQ_INIT, I3) = R6;
     DM(ADQ_GAIN, I3) = R0;                // fade in from zero
-    DM(ADQ_AMT, I3) = R15;                // start at the new amount on sample zero
+    DM(ADQ_AMT, I3) = R15;
+    R1 = 0xbf800000;
+    DM(ADQ_DIRECT, I3) = R1;              // start at the new shelf on sample zero
+    DM(ADQ_LOW, I3) = R0;
     LCNTR = AUTODIGIEQ_BANDS, DO _adq_clear_band UNTIL LCE;
         DM(I4, M6) = R0;
         DM(I4, M6) = R0;
         DM(I4, M6) = R0;
 _adq_clear_band: DM(I4, M6) = R0;
 
+    DM(I4, M6) = R0;                      // additional low-pass state L/R
+    DM(I4, M6) = R0;
+
 _adq_prof_ready:
     DM(ADQ_AMT_TARGET, I3) = R15;
-    // Interleave the planar input. Keep the raw dry stream separate from the cascade.
+    // Interleave the planar input.
     I4 = DM(ADQ_FXIN, I3);
     R0 = DM(DK_FX_IN_W_IN, I4);
     I0 = R0;
@@ -242,8 +252,71 @@ _adq_pair_end: F10 = F0 * F7, F8 = F10 - F14, F0 = DM(I4, M2); // s2 update, nex
     R3 = R3 - 1;
     IF NE JUMP _adq_band;
 
+    // I1 now points at the first pair of shelf gains, I2 at the paired delay.
+    I4 = DM(ADQ_PARAMS, I3);
+    R0 = DM(AUTODIGIEQ_BASS_WORD, I4);
+    R9 = 0x7fffffff;
+    R10 = 0x7f7fffff;
+    R1 = R0 AND R9;
+    COMP(R1, R10);
+    IF GT R0 = R0 XOR R0;
+    R1 = 0;
+    R0 = MAX(R0, R1);
+    R1 = 0x40c00000;                      // 0 to +6 dB
+    R0 = MIN(R0, R1);
+    F0 = F0 + F0;
+    R1 = 0x3f000020;
+    F0 = F0 + F1;
+    R0 = TRUNC F0;
+    R0 = ASHIFT R0 BY 3;                  // 8 bytes per half-dB step
+    R1 = I1;
+    R0 = R0 + R1;
+    I1 = R0;
+    R0 = DM(I1, M6);
+    R1 = DM(I1, M6);
+    R4 = DM(ADQ_DIRECT, I3);
+    R5 = DM(ADQ_LOW, I3);
+    DM(ADQ_DIRECT, I3) = R0;
+    DM(ADQ_LOW, I3) = R1;
+    R3 = 0;
+    COMP(R4, R3);
+    IF GE JUMP _adq_shelf_ready;
+    R4 = R0;
+    R5 = R1;
+_adq_shelf_ready:
+    S4 = R4; S5 = R5;
+    F0 = F0 - F4;
+    F1 = F1 - F5;
+    R6 = 0x3d000000;
+    F7 = F0 * F6; S7 = R7;
+    F8 = F1 * F6; S8 = R8;
+    R6 = 0x3bdfa7e7; S6 = R6;            // tan(pi*105/48000) / (1 + tan(pi*105/48000))
+    R0 = I5;
+    R1 = ADQ_WET_B;
+    R0 = R0 + R1;
+    I4 = R0;
+    I0 = R0;
+    // Topology-preserving one-pole lowpass: v = a*(x-z), low = z+v, z = low+v.
+    // Both gains interpolate together. Keep the pole running at zero boost.
+    BIT SET MODE1 0x200000;
+    NOP;
+    F2 = DM(0, I2);
+    LCNTR = DK_BLOCK, DO _adq_shelf_end UNTIL LCE;
+        F0 = DM(I4, M2);
+        F1 = F0 - F2;
+        F1 = F1 * F6;
+        F0 = F0 * F4;
+        F3 = F2 + F1;
+        F2 = F3 + F1;
+        F3 = F3 * F5;
+        F0 = F0 + F3;
+        F4 = F4 + F7;
+_adq_shelf_end: F5 = F5 + F8, DM(I0, M2) = F0;
+    DM(0, I2) = F2;
+    BIT CLR MODE1 0x200000;
+    NOP;
+
 _adq_output:
-    I1 = DM(ADQ_PARAMS, I3);
     R9 = 0x7fffffff; S9 = R9;
     R10 = 0x7f7fffff; S10 = R10;
     R12 = 0x3f800000; S12 = R12;          // 1.0f
@@ -264,14 +337,6 @@ _adq_output:
     R0 = R0 + R1;
     I4 = R0;
     I2 = R0;
-
-    R7 = DM(AUTODIGIEQ_LIMIT_WORD, I1);
-    R1 = R7 AND R9;
-    COMP(R1, R10);
-    IF GT R7 = PASS R12;                  // non-finite LIM enables the soft knee
-    R1 = 0x3f000000;                      // LIM >= 0.5
-    COMP(F7, F1);
-    IF LT JUMP _adq_hard_limit;
 
     R13 = 0x3f666666; S13 = R13;          // knee starts at 0.90
     R15 = 0x3e4ac083; S15 = R15;          // knee width w = 0.198
@@ -297,21 +362,6 @@ _adq_output:
         COMP(F8, F13);
         IF GT R14 = R14 + 1;
 _adq_soft_end: DM(I2, M2) = F0;
-    JUMP _adq_deinterleave;
-
-_adq_hard_limit:
-    R13 = 0x40fccccd; S13 = R13;          // safety clamp at 7.9 when LIM is off
-    BIT SET MODE1 0x200000;
-    NOP;
-    LCNTR = DK_BLOCK, DO _adq_hard_end UNTIL LCE;
-        ADQ_BLEND;
-        F8 = ABS F0;
-        COMP(F8, F13);
-        IF GT R14 = R14 + 1;
-        F0 = CLIP F0 BY F13;
-_adq_hard_end: DM(I2, M2) = F0;
-
-_adq_deinterleave:
     BIT CLR MODE1 0x200000;
     NOP;
     R0 = S14;

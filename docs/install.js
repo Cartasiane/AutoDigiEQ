@@ -80,7 +80,9 @@ const Installer = (() => {
     if (!plan.same) files.push('AutoDigiEQ ' + plan.version);
     text(
       'writes',
-      files.length ? files.join(' + ') + ' · ' + (plan.required / 1024).toFixed(1) + ' KiB' : 'Already on card',
+      files.length
+        ? files.join(' + ') + ' · ' + (plan.required / 1024).toFixed(1) + ' KiB'
+        : 'Already on card',
     );
     if (plan.previous && !plan.same) {
       text(
@@ -167,9 +169,14 @@ const Installer = (() => {
       el('replace').hidden = true;
       el('activateHelp').hidden = false;
       text('usbTitle', 'Installed and verified');
-      text('activate', plan.active ? 'Reload now' : 'Load now');
+      text(
+        'activate',
+        plan.changeLayout ? 'Unload old and load new' : plan.active ? 'Reload now' : 'Load now',
+      );
       status(
-        'The file on the instrument matches your tuning. Lower the volume before activating the master effect.',
+        plan.changeLayout
+          ? 'The new file is verified. Save your project, stop playback and lower the volume. Switching layouts briefly removes the old AutoDigiEQ from the master. Check saved kits afterwards.'
+          : 'The file on the instrument matches your tuning. Lower the volume before activating the master effect.',
       );
       actions('activate');
     } catch (e) {
@@ -189,7 +196,9 @@ const Installer = (() => {
       await Transfer.load(connection.session, plan);
       if (!current(token)) return;
       text('usbTitle', 'AutoDigiEQ is running');
-      status('Master effect active. Turn A to the right for ' + profile.label.join(' ') + ', or left for Flat.');
+      status(
+        'Master effect active. On FUNC + FX → ADQ turn E to select a headphone or Flat. Check the arrow before listening.',
+      );
       actions('done');
       closePort();
     } catch (e) {
@@ -219,22 +228,36 @@ const Installer = (() => {
   function show(chosen) {
     if (dialog.open) return;
     reset();
-    profile = chosen;
-    text('usbName', EQ.title(profile) + (profile.target ? ' · ' + profile.target.label : ''));
-    const t = profile.tuning;
+    profile = chosen.slice();
+    const rows = Panel.list(profile).slice(1);
+    text(
+      'usbName',
+      profile.length === 1
+        ? EQ.title(profile[0]) + (profile[0].target ? ' · ' + profile[0].target.label : '')
+        : profile.length + ' headphones + Flat · ' + rows[0].text + ' first',
+    );
     text(
       'usbTune',
-      'Bass ' +
-        t.bass +
-        ' · Mids ' +
-        t.mids +
-        ' · Treble ' +
-        t.treble +
-        ' dB · Correction ' +
-        t.strength +
-        '% · Preamp ' +
-        profile.preamp.toFixed(1) +
-        ' dB',
+      rows
+        .map(({ text, p }) => {
+          const t = p.tuning;
+          const tuning =
+            'Bass ' +
+            t.bass +
+            ' · Mids ' +
+            t.mids +
+            ' · Treble ' +
+            t.treble +
+            '\u00a0dB · Correction ' +
+            t.strength +
+            '% · Preamp ' +
+            p.preamp.toFixed(1) +
+            '\u00a0dB';
+          return profile.length === 1
+            ? text + ' · ' + tuning + ' · Flat included'
+            : text + ' · ' + EQ.title(p) + (p.target ? ' · ' + p.target.label : '') + '\n' + tuning;
+        })
+        .join('\n\n'),
     );
     const supported = window.isSecureContext && typeof navigator.requestMIDIAccess === 'function';
     status(
@@ -244,6 +267,11 @@ const Installer = (() => {
     );
     actions(supported ? 'connect' : 'done');
     dialog.showModal();
+    const details = el('usbTune');
+    details.scrollTop = 0;
+    const scrollable = details.scrollHeight > details.clientHeight;
+    details.tabIndex = scrollable ? 0 : -1;
+    if (scrollable) el('usbName').append(' · Scroll to review all');
   }
   return { show };
 })();

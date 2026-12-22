@@ -9,8 +9,13 @@ const EQ = require('../docs/eq.js');
 const template = require('../docs/template.js');
 const [, , mode, dir] = process.argv;
 
-const profiles = [
-  { menu: 'TEST REFERENCE MODEL1', label: ['TEST', 'ONE'], preamp: -4.5, bands: [EQ.biquad('PK', 900, -3, 1)] },
+const examples = [
+  {
+    menu: 'TEST REFERENCE MODEL1',
+    label: ['TEST', 'ONE'],
+    preamp: -4.5,
+    bands: [EQ.biquad('PK', 900, -3, 1)],
+  },
   {
     menu: 'T2',
     label: ['B'],
@@ -18,6 +23,17 @@ const profiles = [
     bands: Array.from({ length: 13 }, (_, i) => EQ.biquad('PK', 95 * (i + 1), i % 2 ? -1 : 2, 0.72)),
   },
 ].map((p, i) => ({ ...p, path: 'Test/fixture/Model' + i }));
+// Compare different set sizes too. A compiler-baked preset count would leave
+// apparently valid USB files with a fixed range or missing menu entries.
+const profiles = [
+  examples[0],
+  Array.from({ length: 7 }, (_, i) => ({
+    ...examples[1],
+    path: 'Test/fixture/Alt' + i,
+    menu: 'TEST ' + i,
+    name: 'Model ' + i,
+  })),
+];
 async function prepare() {
   for (const [i, p] of profiles.entries()) {
     const blob = await Pack.build(template, p);

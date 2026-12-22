@@ -45,11 +45,7 @@ const Device = ((engines, pack) => {
     );
     const fields = pack.regions(profile);
     const occupied = [];
-    for (const [name, width] of [
-      ['filters', 264],
-      ['pixels', 100],
-      ['row', 24],
-    ]) {
+    for (const [name, width] of Object.entries(pack.widths)) {
       const field = fields[name],
         start = engine.offsets[name],
         end = start + width;

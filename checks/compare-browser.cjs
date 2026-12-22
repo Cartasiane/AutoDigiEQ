@@ -6,7 +6,8 @@ const assert = require('node:assert/strict');
 const [web, builds] = process.argv.slice(2);
 assert(web && builds, 'Expected a browser output directory and a compiler output directory');
 const packages = readdirSync(web).filter((name) => name.startsWith('chromium-') && name.endsWith('.dkmod'));
-assert(packages.length >= 10, 'Missing headset, catalog or tuning downloads');
+assert(packages.length >= 13, 'Missing headset, set, catalog or tuning downloads');
+for (const name of ['set', 'full', 'reference-set']) assert(packages.includes('chromium-' + name + '.dkmod'));
 let count = 0;
 for (const file of packages) {
   const base = file.slice('chromium-'.length, -'.dkmod'.length);

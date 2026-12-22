@@ -16,6 +16,7 @@ test('DN2 browser session installs, verifies and loads on a disposable Digikit c
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'adq-card-'));
   const services = process.env.ADQ_SERVICES!;
   const preset = { name: 'modules/fx/autodigieq.dkm', file: process.env.ADQ_DKM! };
+  const old = process.env.ADQ_PREVIOUS;
   let rt;
   try {
     const card = await buildCard('dn2', {
@@ -23,8 +24,9 @@ test('DN2 browser session installs, verifies and loads on a disposable Digikit c
       modules: [
         { name: 'ports/dn2-1.12.dkport', file: path.join(services, 'dn2-1.12.dkport') },
         { name: 'services/fx.dks', file: path.join(services, 'fx.dks') },
+        ...(old ? [{ name: preset.name, file: old }] : []),
       ],
-      selection: [],
+      selection: old ? [preset.name] : [],
     });
     rt = await runtimeRig('dn2', 'AutoDigiEQ', {
       lifecycle: 'fresh',
@@ -53,7 +55,11 @@ test('DN2 browser session installs, verifies and loads on a disposable Digikit c
         if (data) input.onmidimessage?.({ data });
       },
     };
-    const access = { sysexEnabled: true, inputs: new Map([['in', input]]), outputs: new Map([['out', output]]) };
+    const access = {
+      sysexEnabled: true,
+      inputs: new Map([['in', input]]),
+      outputs: new Map([['out', output]]),
+    };
     const pair = Transfer.pairs(access)[0];
     const connection = await Transfer.open(access, pair, () => {
       throw Error('Unexpected disconnect');
@@ -62,9 +68,14 @@ test('DN2 browser session installs, verifies and loads on a disposable Digikit c
     const profile = JSON.parse(readFileSync(process.env.ADQ_PROFILE!, 'utf8'));
     try {
       const previous = await s.modules();
-      expect(previous).toHaveLength(0);
+      expect(previous).toHaveLength(old ? 1 : 0);
       const plan = await Transfer.review(s, pair.device, profile);
-      expect(plan.previous).toBeUndefined();
+      if (old) {
+        expect(plan.active).toBe(true);
+        expect(plan.same).toBe(false);
+        expect(Buffer.from(plan.previous.bytes)).toEqual(readFileSync(old));
+        console.log('Verified active backup', plan.previous.version, 'to', plan.version);
+      } else expect(plan.previous).toBeUndefined();
       expect(plan.path).toBe(preset.name);
       expect(Buffer.from(plan.bytes)).toEqual(readFileSync(preset.file));
       const progress: number[] = [];
@@ -85,7 +96,10 @@ test('DN2 browser session installs, verifies and loads on a disposable Digikit c
       await Transfer.load(s, plan);
       const loaded = await s.modules();
       expect(loaded.map((m: any) => m.name)).toEqual(['tak/autodigieq']);
+      expect(loaded[0].version).toBe(readFileSync(preset.file).readUInt32BE(52));
       expect(loaded[0].faults).toBeFalsy();
+      expect(loaded[0].guard_off).toBeFalsy();
+      if (old) expect(Buffer.from(plan.previous.bytes)).toEqual(readFileSync(old));
       expect(loaded[0].effects[0].running).toBe(1);
       await session.expectNoFault('USB AutoDigiEQ');
     } finally {

@@ -99,6 +99,81 @@ test('changing the tuning on an active module leaves boot selections in place', 
         assert.equal((await Transfer.review(r, port, profile)).same, true);
       }
 });
+async function upgrade(port = 'dn2', minor = 17) {
+  const r = await rig(port, minor);
+  const backup = await file({ name: 'tak/autodigieq', version: 0x202, runtime: minor << 8 });
+  r.files.set(path, backup);
+  await r.loadAndWait(path);
+  r.jobs.length = 0;
+  const plan = await Transfer.review(r, port, [profile]);
+  assert.ok(plan.changeLayout);
+  await Transfer.install(r, plan);
+  assert.deepEqual(r.jobs, [], 'file transfer must not interrupt the live master');
+  assert.deepEqual(plan.previous.bytes, backup);
+  return { r, plan };
+}
+
+test('an explicit layout upgrade unloads only the old effect, then loads the verified bytes', async () => {
+  for (const port of ['dn2', 'dt2'])
+    for (const minor of [17, 20]) {
+      const { r, plan } = await upgrade(port, minor);
+      assert.equal((await Transfer.review(r, port, profile)).changeLayout, true);
+      await Transfer.load(r, plan);
+      assert.deepEqual(r.jobs, [
+        ['unload', path],
+        ['load', path],
+      ]);
+      assert.deepEqual(r.writes, [path]);
+      assert.deepEqual(r.files.get('selection'), Uint8Array.of(3, 2, 1));
+      const again = await Transfer.review(r, port, profile);
+      assert.equal(again.changeLayout, false);
+      await Transfer.load(r, again);
+      assert.deepEqual(r.jobs.at(-1), ['reload', path]);
+    }
+});
+
+test('layout replacement stops on missing capabilities, refusal, version change or ambiguous unload', async () => {
+  for (const cause of ['playing', 'missing', 'changed', 'ambiguous', 'stillRunning', 'wrongBytes', 'swap']) {
+    const { r, plan } = await upgrade();
+    const unload = r.unloadAndWait;
+    if (cause === 'playing') r.unloadAndWait = async () => ({ result: -83, unloaded: false });
+    if (cause === 'missing') r.live.caps &= ~(1 << 19);
+    if (cause === 'changed') r.modules = async () => [{ name: 'tak/autodigieq', version: 0x300 }];
+    if (cause === 'ambiguous') r.unloadAndWait = async () => ({ result: 0, unloaded: false });
+    if (cause === 'stillRunning') r.unloadAndWait = async () => ({ result: 0, unloaded: true });
+    if (cause === 'wrongBytes' || cause === 'swap')
+      r.unloadAndWait = async (where) => {
+        const result = await unload(where);
+        if (cause === 'wrongBytes') r.files.get(where)[201] ^= 1;
+        else r.live.image_id = 'another';
+        return result;
+      };
+    await assert.rejects(
+      () => Transfer.load(r, plan),
+      cause === 'playing' ? /sequencer/ : /AutoDigiEQ|changed|verify|Modules/,
+    );
+    assert.deepEqual(
+      r.jobs.map(([job]) => job),
+      ['wrongBytes', 'swap'].includes(cause) ? ['unload'] : [],
+    );
+    assert.deepEqual(r.writes, [path]);
+  }
+});
+
+test('a busy load after a successful stop can retry without unloading twice', async () => {
+  const { r, plan } = await upgrade();
+  const load = r.loadAndWait;
+  r.loadAndWait = async () => ({ result: -12 });
+  await assert.rejects(() => Transfer.load(r, plan), /busy/);
+  r.loadAndWait = load;
+  await Transfer.load(r, plan);
+  assert.deepEqual(r.jobs, [
+    ['unload', path],
+    ['load', path],
+  ]);
+  assert.deepEqual(r.writes, [path]);
+});
+
 test('decline unsafe, incompatible and unverified devices before writing', async () => {
   for (const bad of [
     { port: 'dt2' },
@@ -130,7 +205,7 @@ test('protect foreign, duplicate, newer, corrupt and ambiguous AutoDigiEQ files'
     r.files.set(oldPath, old);
     if (edit === 'foreign') r.files.set(path, await file({ name: 'other/effect' }));
     if (edit === 'duplicate') r.files.set(path, old);
-    if (edit === 'newer') r.files.set(oldPath, await file({ name: 'tak/autodigieq', version: 0x300 }));
+    if (edit === 'newer') r.files.set(oldPath, await file({ name: 'tak/autodigieq', version: 0x301 }));
     if (edit === 'corrupt') old[190] ^= 3;
     if (edit === 'missing') r.files.delete('services/fx.dks');
     if (edit === 'incompatible') r.files.get('services/fx.dks')[62] ^= 1;

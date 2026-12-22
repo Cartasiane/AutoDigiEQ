@@ -88,7 +88,9 @@ const Transfer = ((dk, device) => {
     );
     check(
       info.image_id &&
-        ['READ', 'VERIFY', 'FOLDERS', 'FILEHASH', 'MODULES', 'MODULE_SECTIONS'].every((c) => dk.hasCap(info, c)) &&
+        ['READ', 'VERIFY', 'FOLDERS', 'FILEHASH', 'MODULES', 'MODULE_SECTIONS'].every((c) =>
+          dk.hasCap(info, c),
+        ) &&
         info.max_chunk >= 1024,
       'This device cannot verify a USB installation.',
     );
@@ -104,7 +106,9 @@ const Transfer = ((dk, device) => {
       key: info.port + '-' + minor,
       device: info.port,
       minor,
-      identity: [info.port, info.runtime, info.fw_id, info.svc_abi, info.image_id, info.card_sectors].join('/'),
+      identity: [info.port, info.runtime, info.fw_id, info.svc_abi, info.image_id, info.card_sectors].join(
+        '/',
+      ),
     };
   }
 
@@ -146,7 +150,9 @@ const Transfer = ((dk, device) => {
     check(response.ok, 'The official ' + dep.label + ' download is unavailable. Try again later.');
     const bytes = new Uint8Array(await response.arrayBuffer());
     check(
-      bytes.length === dep.size && device.hex(await device.sha(bytes)) === dep.pin && (await device.valid(bytes)),
+      bytes.length === dep.size &&
+        device.hex(await device.sha(bytes)) === dep.pin &&
+        (await device.valid(bytes)),
       'The official ' +
         dep.label +
         ' file changed. Installation stopped before writing. Check for a picker update.',
@@ -224,7 +230,8 @@ const Transfer = ((dk, device) => {
       const h = device.header(await session.header(f.path));
       const owned = h?.name === 'tak/autodigieq' && h.role === 0;
       check(
-        owned || !(f.path.toLowerCase() === target || /\/(?:tak-)?autodigieq(?:-[a-z0-9]+)?\.dkm$/i.test(f.path)),
+        owned ||
+          !(f.path.toLowerCase() === target || /\/(?:tak-)?autodigieq(?:-[a-z0-9]+)?\.dkm$/i.test(f.path)),
         'An unrelated or unreadable file occupies an AutoDigiEQ path. Move it before installing.',
       );
       if (!owned) continue;
@@ -266,6 +273,9 @@ const Transfer = ((dk, device) => {
       required,
       active: Boolean(active),
       activeVersion: active?.version,
+      // The 0.3 page has a different effect key. Digikit refuses to hot-reload
+      // a file that drops a key of the running version (E_RELOAD_KEYS).
+      changeLayout: active?.version < 0x300 && next.version >= 0x300,
       version: dk.fmtVersion(next.version),
     };
   }
@@ -307,26 +317,64 @@ const Transfer = ((dk, device) => {
     progress('Reading AutoDigiEQ back', 1);
     await checkCopy(session, plan.path, plan.bytes);
   }
-  async function load(session, plan) {
+  function checkJob(result) {
+    const message = {
+      '-12': 'Digikit is busy. Wait for startup or other transfers to finish, then retry loading.',
+      '-83': 'Stop the sequencer completely, including paused playback, then retry loading.',
+      '-84':
+        'Close the instrument’s module menus and retry. If needed, save your project and restart with AutoDigiEQ selected.',
+      '-85':
+        'Digikit cannot release the old effect yet. Stop playback and close the FX page before retrying.',
+      '-86': 'The running effect has a different layout. Reconnect and review the upgrade.',
+      '-87': 'Digikit could not release the old effect. Save your project and restart the instrument.',
+    };
+    check(
+      result === 0,
+      message[result] ||
+        'Digikit could not activate AutoDigiEQ (code ' +
+          result +
+          '). Check available FX slots and the Modules menu.',
+    );
+  }
+  async function activationInfo(session, plan) {
     const info = await session.info();
     check(
       identify(info, plan.device).identity === plan.identity,
       'The connected instrument changed. Reconnect to review it.',
     );
     await checkCopy(session, plan.path, plan.bytes);
-    const active = (await session.modules()).find((m) => m.name === 'tak/autodigieq');
-    check(dk.hasCap(info, active ? 'RELOAD' : 'LIVE'), 'Use the instrument’s Modules menu to activate AutoDigiEQ.');
-    const result = active ? await session.reloadAndWait(plan.path) : await session.loadAndWait(plan.path);
+    return info;
+  }
+  async function load(session, plan) {
+    const info = await activationInfo(session, plan);
+    const running = async () => (await session.modules()).find((m) => m.name === 'tak/autodigieq');
+    const active = await running();
+    const reload = active && !plan.changeLayout;
     check(
-      result.result !== -12,
-      'Digikit is busy. Wait for startup or other transfers to finish, then retry loading.',
+      dk.hasCap(info, reload ? 'RELOAD' : 'LIVE'),
+      'Use the instrument’s Modules menu to activate AutoDigiEQ.',
     );
-    check(
-      result.result === 0,
-      'Digikit could not activate AutoDigiEQ (code ' +
-        result.result +
-        '). Check available FX slots and the Modules menu.',
-    );
+    if (active && plan.changeLayout) {
+      // Only the explicit upgrade action can interrupt an older layout.
+      // A retry after a failed load goes directly to LOAD when already stopped.
+      check(
+        active.version === plan.activeVersion,
+        'The active AutoDigiEQ version changed. Reconnect and review again.',
+      );
+      const stopped = await session.unloadAndWait(plan.path);
+      checkJob(stopped.result);
+      check(
+        stopped.unloaded,
+        'Digikit did not confirm unloading the previous effect. Check the Modules menu.',
+      );
+      const after = await activationInfo(session, plan);
+      check(
+        dk.hasCap(after, 'LIVE') && !(await running()),
+        'The running effect changed during activation. Reconnect and review again.',
+      );
+    }
+    const result = reload ? await session.reloadAndWait(plan.path) : await session.loadAndWait(plan.path);
+    checkJob(result.result);
     const live = (await session.modules()).find((m) => m.name === 'tak/autodigieq');
     check(
       live &&
@@ -338,5 +386,7 @@ const Transfer = ((dk, device) => {
     );
   }
   return { pairs, open, review, install, load, checkCopy, identify, providers };
-})(...(typeof module === 'undefined' ? [Digikit, Device] : [require('./digikit.js'), require('./device.js')]));
+})(
+  ...(typeof module === 'undefined' ? [Digikit, Device] : [require('./digikit.js'), require('./device.js')]),
+);
 if (typeof module !== 'undefined') module.exports = Transfer;

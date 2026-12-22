@@ -1,7 +1,7 @@
 ---
 name: AutoDigiEQ test report
 about: Report an installation, preset selection or audio issue
-title: "[0.2.2] "
+title: "[0.3.0] "
 ---
 
 ### Setup
@@ -9,7 +9,7 @@ title: "[0.2.2] "
 - Instrument and OS
 - Digikit runtime and installation method
 - Browser and operating system, if relevant
-- AutoDigiEQ version and preset link
+- AutoDigiEQ version and set or preset link
 - Headphone model, measurement source and tuning
 - New or previously saved kit
 
@@ -21,6 +21,6 @@ title: "[0.2.2] "
 
 ### Expected and observed results
 
-Include the name shown above PROF and any error text. For audio issues, include PRE, AMT, LIM, MIX and whether bypass changes the result.
+Include the name at the arrow and any error text. For audio issues, include BASS, AMT, PRE, MIX and whether setting MIX to 0 changes the result. Mention any changes to the number or order of presets.
 
 Please leave out firmware, personalized packages, serial numbers and private project files.

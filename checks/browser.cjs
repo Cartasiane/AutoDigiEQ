@@ -56,7 +56,7 @@ async function saveBuild(page, file, tag, name) {
   const builds = await page.evaluate(async () => {
     const output = {};
     for (const key of ['dn2-17', 'dt2-17', 'dn2-20', 'dt2-20']) {
-      const bytes = await Device.build(key, adjusted);
+      const bytes = await Device.build(key, packageForSelection());
       if (!(await Device.valid(bytes))) throw Error('Invalid browser module');
       output[key] = Array.from(bytes);
     }
@@ -135,7 +135,11 @@ async function tuningAndPlayback(page, tag, url, capture) {
   const note = (r) => requests.push(r.url());
   page.on('request', note);
   await page.click('#audition summary');
-  await page.setInputFiles('#trackFile', { name: 'local-test.wav', mimeType: 'audio/wav', buffer: testTone() });
+  await page.setInputFiles('#trackFile', {
+    name: 'local-test.wav',
+    mimeType: 'audio/wav',
+    buffer: testTone(),
+  });
   await page.waitForSelector('#player:visible');
   await page.locator('#level').fill('0');
   await page.click('#play');
@@ -165,17 +169,26 @@ async function tuningAndPlayback(page, tag, url, capture) {
   assert.equal(page.url(), url + '#ndh30-oratory');
 }
 async function cardDialog(page, capture) {
+  const upgrade = (await page.locator('#setList li').count()) > 1;
   await page.addScriptTag({ path: path.join(__dirname, 'card-fixture.cjs') });
   await page.evaluate(async () => {
     const { rig, file } = mockCard(Device, Transfer, Digikit);
     const card = await rig('dn2', 17);
     window.card = card;
     const existing = 'modules/fx/autodigieq.dkm';
-    window.prevFile = await file({ name: 'tak/autodigieq', version: 0x100 });
+    const activeUpgrade = packageForSelection().length > 1;
+    window.prevFile = await file({ name: 'tak/autodigieq', version: activeUpgrade ? 0x202 : 0x100 });
     card.files.set(existing, window.prevFile);
+    if (activeUpgrade) {
+      await card.loadAndWait(existing);
+      card.jobs.length = 0;
+    }
     const ports = () =>
       new Map(
-        ['Elektron Digitone II', 'Elektron Digitakt II'].map((name, id) => [id, { name, state: 'connected', id }]),
+        ['Elektron Digitone II', 'Elektron Digitakt II'].map((name, id) => [
+          id,
+          { name, state: 'connected', id },
+        ]),
       );
     Object.defineProperty(navigator, 'requestMIDIAccess', {
       configurable: true,
@@ -202,7 +215,7 @@ async function cardDialog(page, capture) {
   };
   await page.click('#install');
   await review();
-  assert.match(await page.innerText('#replace'), /0\.1\.0/);
+  assert.match(await page.innerText('#replace'), upgrade ? /0\.2\.2/ : /0\.1\.0/);
   assert.equal(await page.evaluate(() => card.writes.length), 0);
   const [backup] = await Promise.all([page.waitForEvent('download'), page.click('#backup')]);
   assert.match(backup.suggestedFilename(), /^AutoDigiEQ-dn2-/);
@@ -223,11 +236,16 @@ async function cardDialog(page, capture) {
   await page.waitForSelector('#activate:visible');
   assert.match(await page.innerText('#usbTitle'), /verified/);
   assert.equal(await page.innerText('#moduleEntry'), 'AUTODIGIEQ');
+  if (upgrade) {
+    assert.equal(await page.innerText('#activate'), 'Unload old and load new');
+    assert.match(await page.innerText('#usbStatus'), /stop playback and lower the volume/);
+    await capture('activate-layout');
+  }
   assert.deepEqual(await page.evaluate(() => card.writes), ['modules/fx/autodigieq.dkm']);
   assert.deepEqual(await page.evaluate(() => card.jobs), []);
   assert.ok(
     await page.evaluate(async () =>
-      Device.equal(card.files.get(card.writes[0]), await Device.build('dn2-17', adjusted)),
+      Device.equal(card.files.get(card.writes[0]), await Device.build('dn2-17', packageForSelection())),
     ),
   );
   await page.evaluate(() => {
@@ -241,7 +259,9 @@ async function cardDialog(page, capture) {
   await page.waitForSelector('#usbStatus.problem');
   assert.match(await page.innerText('#usbStatus'), /busy/);
   await page.click('#activate');
-  await page.waitForFunction(() => document.querySelector('#usbTitle').textContent === 'AutoDigiEQ is running');
+  await page.waitForFunction(
+    () => document.querySelector('#usbTitle').textContent === 'AutoDigiEQ is running',
+  );
   await page.click('#finish');
   await page.click('#install');
   await review();
@@ -251,8 +271,13 @@ async function cardDialog(page, capture) {
   await page.waitForSelector('#activate:visible');
   assert.equal(await page.innerText('#activate'), 'Reload now');
   await page.click('#activate');
-  await page.waitForFunction(() => document.querySelector('#usbTitle').textContent === 'AutoDigiEQ is running');
-  assert.deepEqual(await page.evaluate(() => card.jobs.map((a) => a[0])), ['load', 'reload']);
+  await page.waitForFunction(
+    () => document.querySelector('#usbTitle').textContent === 'AutoDigiEQ is running',
+  );
+  assert.deepEqual(
+    await page.evaluate(() => card.jobs.map((a) => a[0])),
+    upgrade ? ['unload', 'load', 'reload'] : ['load', 'reload'],
+  );
   assert.equal(await page.evaluate(() => card.writes.length), 1);
   await page.click('#finish');
 }
@@ -348,8 +373,165 @@ async function targetCurves(page, tag, url, capture) {
   assert.equal(await page.inputValue('#bass'), '0');
 }
 
+async function setFlow(page, tag, url, capture) {
+  await page.setViewportSize({ width: 1360, height: 925 });
+  await page.goto(url + '#ndh30-oratory');
+  await page.waitForSelector('#target:enabled');
+  await page.selectOption('#target', 'optimum-hifi');
+  await page.waitForSelector('#install:enabled');
+  await page.locator('#bass').press('ArrowRight');
+  await page.click('#addSet');
+  assert.equal(await page.locator('#setList li').count(), 1);
+  assert.match(page.url(), /#set\/1\/ndh30-oratory@optimum-hifi~0.5,0,0,100$/);
+  await page.click('#editName');
+  await page.fill('#alias', 'flat');
+  await page.click('#nameForm [type=submit]');
+  assert.equal(await page.isVisible('#nameDialog'), true);
+  assert.ok((await page.innerText('#nameError')).length);
+  await page.fill('#alias', 'mix 30');
+  await page.click('#nameForm [type=submit]');
+  assert.equal(await page.textContent('#screen'), 'MIX 30');
+  const badge = (id) => page.locator('label:has(#radio-' + id + ') .badge').textContent();
+  assert.equal(await badge('ndh30-oratory'), 'MIX 30');
+  await page.click('#radio-hd650');
+  await page.waitForSelector('#addSet:enabled');
+  assert.equal(await page.isDisabled('#install'), true);
+  assert.equal(await page.isDisabled('#download'), true);
+  assert.match(await page.innerText('#included'), /Preview only/);
+  await page.locator('#mids').press('ArrowLeft');
+  await page.click('#addSet');
+  await page.click('#radio-dt770-80');
+  await page.waitForSelector('#addSet:enabled');
+  await page.click('#addSet');
+  assert.equal(await page.locator('#setList li').count(), 3);
+  assert.equal(await page.locator('#simPreset option').count(), 4);
+  assert.equal(await page.textContent('#addSet'), 'Make first');
+  await page.click('#addSet');
+  assert.match(await page.textContent('#included'), /3 pairs .*DT77080 first/);
+  const chip = (s) => page.locator('#setList button').filter({ hasText: s }).first();
+  await chip('MIX 30').click();
+  await page.waitForSelector('#install:enabled');
+  assert.equal(await page.inputValue('#target'), 'optimum-hifi');
+  assert.equal(await page.inputValue('#bass'), '0.5');
+  assert.equal(await page.inputValue('#mids'), '0');
+  await capture('set');
+  await page.click('#screenHelp');
+  assert.equal(await page.inputValue('#simPreset'), 'ndh30-oratory');
+  await page.locator('#simBass').press('End');
+  assert.equal(await page.inputValue('#simBass'), '6');
+  assert.match(await page.innerText('#simGain'), /extra cut/);
+  await page.selectOption('#simPreset', 'flat');
+  assert.equal(await page.isDisabled('#simBass'), true);
+  assert.match(await page.innerText('#simGain'), /Flat skips/);
+  await page.selectOption('#simPreset', 'hd650');
+  assert.equal(await page.isEnabled('#simBass'), true);
+  assert.equal(await page.inputValue('#bass'), '0.5');
+  await capture('screen');
+  const link = page.url();
+  assert.match(
+    link,
+    /#set\/2\/dt770-80\/ndh30-oratory@optimum-hifi~0.5,0,0,100!MIX\+30\/hd650~0,-0.5,0,100$/,
+  );
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (text) => {
+          window.copied = text;
+        },
+      },
+    }),
+  );
+  await page.click('#share');
+  assert.equal(await page.evaluate(() => window.copied), link);
+  const [before] = await Promise.all([page.waitForEvent('download'), page.click('#download')]);
+  const original = fs.readFileSync(await before.path());
+  assert.match(before.suggestedFilename(), /3-headphones\.dkmod/);
+  await saveBuild(page, before, tag, 'set');
+  await page.reload();
+  await page.waitForSelector('#install:enabled');
+  assert.equal(page.url(), link);
+  assert.equal(await page.textContent('#screen'), 'MIX 30');
+  assert.equal(await page.locator('#setList li').count(), 3);
+  await chip('HD 650').click();
+  await page.waitForSelector('#download:enabled');
+  assert.equal(await page.inputValue('#mids'), '-0.5');
+  assert.equal(await page.inputValue('#bass'), '0');
+  const [after] = await Promise.all([page.waitForEvent('download'), page.click('#download')]);
+  assert.ok(original.equals(fs.readFileSync(await after.path())), 'Set round trip is deterministic');
+  await page.click('#install');
+  assert.match(await page.innerText('#usbName'), /3 headphones \+ Flat/);
+  assert.match(await page.innerText('#usbTune'), /MIX 30.*Neumann/);
+  await page.keyboard.press('Escape');
+  await cardDialog(page, async (name) => capture('set-' + name));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.click('#change');
+  await capture('set-mobile');
+  await page.click('[aria-label="Remove DT77080 from set"]');
+  assert.equal(await page.locator('#setList li').count(), 2);
+  await chip('MIX 30').click();
+  await page.waitForSelector('#install:enabled');
+  assert.equal(await page.textContent('#screen'), 'MIX 30');
+  await page.click('#editName');
+  await page.click('#defaultName');
+  assert.equal(await page.textContent('#screen'), 'NDH 30');
+  await page.click('#change');
+  await page.click('#radio-ndh30-ar');
+  await page.waitForSelector('#addSet:enabled');
+  await page.click('#addSet');
+  assert.equal(await page.textContent('#screen'), 'NDH30AR');
+  assert.equal(await badge('ndh30-ar'), 'NDH30AR');
+  assert.equal(await badge('ndh30-oratory'), 'NDH 30');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  for (const id of ['hd600', 'dt770-80', 'dt1990-pro', 'mdr-7506']) {
+    await page.click('#radio-' + id);
+    await page.waitForSelector('#addSet:enabled');
+    await page.click('#addSet');
+  }
+  assert.equal(await page.locator('#setList li').count(), 7);
+  const [max] = await Promise.all([page.waitForEvent('download'), page.click('#download')]);
+  await saveBuild(page, max, tag, 'full');
+  await capture('set-full');
+  await page.fill('#search', 'hd 800 s');
+  await page.click('#radio-extra-sennheiser-hd-800-s-oratory1990');
+  await page.waitForSelector('#editName:enabled');
+  assert.equal(await page.isDisabled('#addSet'), true);
+  assert.equal(await page.isDisabled('#install'), true);
+  // Match the seven-pair set used for the physical USB master test.
+  await page.goto(url + '#set/1/ndh30-oratory/hd650/dt770-80/ndh30-ar/hd600/dt1990-pro/mdr-7506!SONY');
+  await page.waitForSelector('#install:enabled');
+  assert.equal(await page.inputValue('#simPreset'), 'ndh30-oratory');
+  assert.equal(await page.locator('#simPreset option').count(), 8);
+  const [reference] = await Promise.all([page.waitForEvent('download'), page.click('#download')]);
+  await saveBuild(page, reference, tag, 'reference-set');
+  await capture('reference-set');
+  await page.click('#install');
+  assert.match(await page.innerText('#usbName'), /7 headphones .* Scroll to review all/);
+  assert.equal(await page.getAttribute('#usbTune', 'tabindex'), '0');
+  assert.match(await page.innerText('#usbTune'), /SONY .*Sony MDR-7506/i);
+  await page.keyboard.press('Escape');
+  await page.goto(url + '#set/1/ndh30-oratory!MIX+30');
+  await page.waitForFunction(() => document.querySelectorAll('#setList li').length === 1);
+  await page.waitForSelector('#install:enabled');
+  assert.equal(await badge('ndh30-oratory'), 'MIX 30');
+  await page.click('#radio-hd650');
+  await page.waitForSelector('#addSet:enabled');
+  await page.click('[aria-label="Remove MIX 30 from set"]');
+  assert.equal(await page.isVisible('#install'), false);
+  assert.equal(await page.isDisabled('#install'), true);
+  assert.equal(await page.locator('#setList li').count(), 0);
+  assert.equal(await badge('ndh30-oratory'), 'NDH 30');
+  assert.equal(page.url(), url);
+  await page.goto(url + '#set/1/ndh30-oratory/no-such-profile');
+  await page.waitForFunction(() => document.querySelector('#prompt').textContent.includes('in full'));
+  assert.equal(await page.isVisible('#install'), false);
+  assert.equal(await page.locator('#setList li').count(), 0);
+  await page.goto(url + '#ndh30-oratory');
+  await page.waitForSelector('#install:enabled');
+}
+
 async function exercise(engine, executablePath) {
-  const browser = await engine.launch({ executablePath });
+  const browser = await engine.launch({ executablePath, args: engine === chromium ? ['--mute-audio'] : [] });
   const tag = engine.name();
   try {
     const page = await browser.newPage({ viewport: { width: 1360, height: 1000 } });
@@ -368,7 +550,7 @@ async function exercise(engine, executablePath) {
     });
     const errors = [];
     page.on('pageerror', (e) => {
-      console.log(e.message);
+      console.log(e.stack || e.message);
       errors.push(e.message);
     });
     page.on('response', (r) => {
@@ -381,6 +563,13 @@ async function exercise(engine, executablePath) {
     };
     await page.goto(url);
 
+    assert.ok(
+      await page.evaluate(() => {
+        const ids = Array.from(document.querySelectorAll('[id]'), (n) => n.id);
+        return ids.length === new Set(ids).size;
+      }),
+      'All page elements have unique IDs',
+    );
     assert.match(await page.title(), /^AutoDigiEQ for Digikit/);
     assert.equal(await page.textContent('.wordmark .sr'), 'AutoDigiEQ');
     assert.match(await page.textContent('#version'), /^AutoDigiEQ /);
@@ -398,17 +587,17 @@ async function exercise(engine, executablePath) {
     await page.waitForSelector('#install:enabled');
     await capture('wide');
     await page.setViewportSize({ width: 1280, height: 720 });
+    await capture('laptop');
     assert.ok(
       await page.locator('#download').evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight),
       'Download visible at 720p',
     );
-    await capture('laptop');
     await page.setViewportSize({ width: 1360, height: 1000 });
     assert.equal(await page.getByRole('radio').count(), 7);
     for (const p of bank) {
       await page.locator('#radio-' + p.id).click();
       assert.equal(await page.textContent('#model'), p.name);
-      assert.equal(await page.textContent('#screen'), p.label.join('\n'));
+      assert.equal(await page.textContent('#screen'), require('../docs/panel.js').label(p));
       assert.equal(page.url(), url + '#' + p.id);
       await page.waitForSelector('#download:enabled');
       assert.ok(!/NaN|Infinity/.test(await page.locator('#curve path').last().getAttribute('d')));
@@ -453,7 +642,7 @@ async function exercise(engine, executablePath) {
     await page.waitForSelector('#radio-extra-sennheiser-hd-800-s-oratory1990:checked');
     const name = await page.textContent('#model');
     assert.equal(name, 'HD 800 S');
-    assert.equal(await page.textContent('#screen'), 'HD\n800S');
+    assert.equal(await page.textContent('#screen'), 'HD 800S');
     assert.equal(page.url(), url + '#extra-sennheiser-hd-800-s-oratory1990');
     await page.waitForSelector('#download:enabled');
 
@@ -494,13 +683,15 @@ async function exercise(engine, executablePath) {
     const y = curve.split(' L').map((point) => Number(point.split(',')[1]));
     assert.ok(Math.max(...y) - Math.min(...y) > 40, 'NDH 30 graph must not stay flat');
     assert.equal(await page.getByRole('heading', { level: 1 }).count(), 1);
-    assert.equal(await page.getByText('Instrument display', { exact: true }).count(), 1);
-    assert.equal(await page.locator('.oled').getAttribute('aria-hidden'), null);
+    assert.equal(await page.getByRole('button', { name: 'Edit the instrument preset name' }).count(), 1);
+    assert.match(await page.locator('#fxScreen').getAttribute('aria-label'), /arrow on NDH 30/);
     await capture('picked');
     await targetCurves(page, tag, url, capture);
     await tuningAndPlayback(page, tag, url, capture);
     await usbDialog(page, capture);
     await cardDialog(page, capture);
+    assert.equal(await page.isVisible('#fxScreen'), true);
+    await setFlow(page, tag, url, capture);
     await page.goto(url + '#dt770-80@harman-oe-2015');
     await page.waitForSelector('#install:enabled');
     assert.match(await page.innerText('#targetNote'), /Estimated from the published EQ/);

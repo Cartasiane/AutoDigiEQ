@@ -1,12 +1,12 @@
 [module]
 id = "tak/autodigieq"
-version = "0.2.2"
+version = "0.3.0"
 name = "AutoDigiEQ"
 category = "fx"
 type = "fx"
 author = "tak"
 status = "experimental"
-summary = "Your headphones and Flat. Headphone EQ with three tone controls, trim, blend and limiter."
+summary = "Up to seven headphones and Flat, with live bass boost, automatic headroom, trim and limiting."
 dynamic = true
 ports = ["dt2-1.17", "dn2-1.12"]
 requires = []
@@ -17,14 +17,15 @@ conflicts = []
 "dn2-1.12" = "experimental"
 
 [[fx]]
-id = "autodigieq"
+id = "autodigieq_set"
+dsp = "autodigieq"
 
 [uses.dt2]
 "machines.param_rows" = 0
 "machines.page_rows" = 0
 "core.arena" = 436
 "fx.cost" = 5500
-"fx.param_rows" = 5
+"fx.param_rows" = 8
 "fx.send_rows" = 0
 
 [uses.dn2]
@@ -32,7 +33,7 @@ id = "autodigieq"
 "machines.page_rows" = 0
 "core.arena" = 436
 "fx.cost" = 5500
-"fx.param_rows" = 5
+"fx.param_rows" = 8
 "fx.send_rows" = 0
 
 [[object]]

@@ -1,54 +1,56 @@
-# AutoDigiEQ 0.2.2 validation
+# AutoDigiEQ 0.3.0 validation
 
-**Experimental.** This page records what was tested for the [headphone picker](https://cartasiane.github.io/AutoDigiEQ/) and the `tak/autodigieq` master effect. Results are specific to the versions, patches, test signals and profiles below.
+**Experimental.** We verified the USB installer and the default Neumann NDH 30 correction on a physical Digitone II. We tested scrolling, extra bass, other profiles and louder signals in software. The [picker](https://cartasiane.github.io/AutoDigiEQ/) builds the selected set locally.
 
-## Package and device names
+## Physical Digitone II
 
-AutoDigiEQ 0.2.2 uses a new module ID (`tak/autodigieq`), effect ID (`autodigieq`) and settings key (`headset-default`). Fresh browser installations write `modules/fx/autodigieq.dkm`. The Digitone II emulator showed **AUTODIGIEQ** in the Modules list and the settings header, **AutoDigiEQ** on the effect page and **ADQ** on its three-character tab. The selected default survived a restart.
+**Setup** · Digitone II OS 1.12, Digikit 0.17.3, existing port and FX service, a saved scratch project and USB OUT set to MAIN. A desktop Chromium session used Web MIDI with SysEx to install [this seven-headphone set and Flat](https://cartasiane.github.io/AutoDigiEQ/#set/1/ndh30-oratory/hd650/dt770-80/ndh30-ar/hd600/dt1990-pro/mdr-7506!SONY). The 12,272-byte file read back from the card matched the independent SDK build. The master FX row ran without a reported fault.
 
-Eight simulated tuning changes covered two instrument models, two runtime families and two card paths. Each updated an active AutoDigiEQ module in place, offered a backup, preserved startup selections and passed readback. Earlier prototypes with other IDs remain separate.
+**Audio** · The Neumann NDH 30 used the published oratory1990 correction, −7.1 dB preamp, no additional bass or trim and full amount and mix. The instrument generated 14 quiet notes at MIDI velocity 9 in each of three passes, before loading, with the effect active and after removal. The strongest frequencies ranged from 33 Hz to 8.37 kHz. Stereo USB MAIN was captured at 48 kHz with no dropouts. Peaks were −50.60 dBFS dry and −52.72 dBFS corrected.
 
-Both browser engines produced the same 40 modules as the SDK compilers. The filter tables, preset labels and display pixels matched the corresponding 0.2.1 results in all 40 cases. The [stock Digikit 0.20.3](https://github.com/ElekLabs/digikit/blob/9c33cc93492d88b2f04f631b97a154506078e78a/sdk/decl/version.toml#L14) header and dependency checks accepted all 20 builds for that runtime family. Fresh in-memory installations with the published port and FX service files passed on both models.
+We applied the preamp and 13 sections from the compiled module to the first dry recording using a 65,536-point FFT in float64. We compared the expected and measured change in level for each note on both channels. The dry repeat column compares the first and last passes with no AutoDigiEQ loaded.
 
-## Physical Digitone II · earlier prototype
+| Measurement | Largest absolute error | Largest dry repeat difference |
+| --- | ---: | ---: |
+| Whole note, 900 ms including attack and release | 0.1543 dB | 0.1260 dB |
+| Sustained portion, 120–350 ms after onset | 0.000995 dB | 0.000078 dB |
 
-The physical measurements below are from a 0.2.1 prototype. Testing of AutoDigiEQ 0.2.2 has been software-only.
+The whole-note comparison varied with note duration. We added a second comparison using a Hann-weighted window after each recording crossed 5% of its peak. Both channels carried identical samples. These are level measurements of one patch on a digital return. They leave stereo separation, analog output, high-level performance and headphone acoustics unverified on hardware.
 
-Digitone II OS 1.12 with Digikit 0.17.3, an existing FX service and an existing port file. The browser connected with Web MIDI and SysEx, read the existing module, offered a matching backup, replaced it in place, verified the card contents, loaded the new module and checked the running FX row. After testing, the prior module bytes and active module list were restored and verified. The installer did not write firmware, boot selections or kits.
-
-For the audio comparison the instrument generated quiet MIDI notes on a scratch project. The recording input was the stereo USB MAIN return at 48 kHz. No computer audio output or microphone was used. Each test compared a baseline recording, a recording with the correction loaded and a repeat baseline after unloading it. An independent calculation applied the compiled cascade and preamp to the baseline spectrum. The error below is the largest absolute difference between measured and predicted **overall RMS level change per note**, across both channels.
-
-| Neumann NDH 30 · oratory1990 | Notes | Fundamental range | Largest level error | Largest repeat baseline change |
-| --- | ---: | ---: | ---: | ---: |
-| Published correction | 8 | 65.6 Hz–1.76 kHz | <0.025 dB | <0.024 dB |
-| Bass +3 dB, mids −1 dB, treble +2 dB, correction 85% | 14 | 32.6 Hz–12.54 kHz | <0.034 dB | <0.034 dB |
-
-No capture overflows or module faults were reported. The two channels carried the same test signal. These level checks do not establish continuous frequency response, stereo separation, acoustic performance of the headphones, analog output quality or behavior at high levels. The alternate target optimizer was added after the hardware runs and was checked separately in software.
+**Restoration** · The previous EQ was backed up and left untouched. A separate test script paused after unloading the temporary module because it read a status field incorrectly. After fixing that lookup, we checked the temporary file against its expected bytes, removed it and verified the original files and running effects before and after the last dry pass. No upload remained open. The test left firmware, kit data and startup selections unchanged.
 
 ## Software checks
 
-| Area | Coverage and results |
+| Area | Coverage and result |
 | --- | --- |
-| Offline | 30 tests plus a fresh-card test using local copies of the four Digikit system files. Checked invalid inputs, filter stability and headroom, labels, links, fitting, deterministic packages, transfers and readback. |
-| Catalog and curves | All 8,850 catalog entries had unique IDs and paths, encodable panel names and a recommended target. Built all 540 combinations of 27 profiles and 20 curves. Three profiles used the labeled target-difference estimate. Maximum RMS fit error was 0.963 dB against the smoothed, limited correction. This is a fit metric, separate from DSP implementation accuracy. |
-| Chromium and WebKit | Checked initial empty selection, search, keyboard navigation, layouts down to 320 CSS pixels, target and tuning links, reset, provider outages, a simulated card replacement, backup, disconnect, load retry, repeated verification, MIDI errors, downloads and a local WAV. The A/B player sent no network requests. Offline rendering at 100 Hz, 1 kHz and 8 kHz matched the predicted gain within 0.000001 dB. The undriven channel stayed silent. |
-| Accessibility | Automated axe-core scans of 12 desktop and mobile states, including all four themes, the guide, target selection and installer, reported no violations in the rules checked. Manual screen-reader testing remains useful. |
-| Compilers | Ten source packages matched byte for byte across browsers. All 40 device builds from each browser matched independent native or WebAssembly builds across both instruments and both runtime families. Normal, customized, extreme and alternate-target tunings were also exercised in the DSP harness. |
-| USB sessions | Verified the SDK Web MIDI session on a disposable Digitone II emulator card with both link and SHARC modes. The tests cover review, install, file readback, a repeated review and a running FX row. In-memory card tests also cover duplicate modules, changed devices or files, wrong runtimes, incompatible dependencies, interrupted transfers, corrupt reads, load failures and active module changes. |
-| SHARC | Four packages passed 13 cases each. Checked selection at all 128 encoder positions and around the transition, 1,024 stress blocks per device, overloads, invalid values, limiting, amount ramps and channel isolation. Peak measured total cost was 4,735 instructions within the declared 5,500. At 20 test tones on the Digitone II rig the largest deviation from the imported float32 cascade was below 0.0036 dB. |
-| Full Digitone II emulator | Verified the name display, encoder A, the default list and persistence after reboot. All three master audio comparisons below passed with no reported module faults. |
+| Offline and local files | 42 checks passed with the optional fresh-card fixtures. Covered invalid input, stable filters, set size and order, names, links, package layout, headroom, MIDI and transfer failures. |
+| Catalog and targets | 8,850 unique entries with encodable names and recommended targets. All 540 combinations of 27 profiles and 20 targets built. Three profiles used the target-difference estimate. Worst fit error was 0.963 dB RMS against the smoothed and limited correction. This metric describes the target fit. |
+| Browser | Chromium and WebKit covered empty startup, keyboard search, mobile widths down to 320 CSS pixels, one to seven pairs, adding and removing, renaming, reordering, per-pair tuning, preset links, unavailable sources, USB review, backup, disconnect, retry and load. The local WAV preview sent no network requests. Offline A/B gain at 100 Hz, 1 kHz and 8 kHz matched the prediction within 0.000001 dB. The undriven channel stayed silent. |
+| Accessibility | Automated axe-core scans reported zero violations in 14 states across the four themes, set builder, name editor, guide, installer and mobile layouts. Manual screen-reader checks remain open. |
+| Compilers | 13 source packages matched across the two browsers, including a three-pair set and two seven-pair sets. All 52 corresponding device builds per browser matched Digikit’s native or WebAssembly compiler output byte for byte across both instrument models and runtime families. |
+| Stock Digikit | The published [0.20.3](https://github.com/ElekLabs/digikit/blob/9c33cc93492d88b2f04f631b97a154506078e78a/sdk/decl/version.toml#L14) header and dependency checks accepted all 26 builds for 0.20. Fresh installs and repeat reviews on in-memory cards with official port and FX service files passed for both models. Physical testing on 0.20 remains open. |
+| Transfers | SDK Web MIDI sessions installed, read back and loaded the full set on disposable Digitone II emulator cards in link and SHARC modes. The SHARC emulator also upgraded a running 0.2.2 module, verified the backup and loaded 0.3.0 using a separate unload and load. A one-pair to seven-pair update within 0.3.0 passed a normal reload in link mode. In-memory tests covered active replacements, duplicate modules, changed devices or files, runtime mismatches, incompatible dependencies, interrupted writes, corrupt reads and load failures. |
+| DSP | 123 cases passed across five packages. Tested thresholds for E and C, both boost directions, 32-sample ramps, overloads, soft limiting, non-finite inputs, channel isolation and 1,024 stress blocks per device per package. Worst observed total was 5,107 instructions against a budget of 5,500. Across 20 simultaneous test tones at zero and +6 dB boost, the largest magnitude error on the Digitone II rig was below 0.0043 dB. |
+| Headroom | The browser now refines narrow peaks in the direction of the larger sample. The packed shelf gains were independently checked at each of the 13 settings, including DC, Nyquist and the filter centers, for six synthetic tunings. Positive boost maintained the 1 dB design margin within numeric tolerance. This is a frequency-response estimate at neutral trim. |
+| Display | The Digitone II emulator showed all eight slots, the bass readout and the new-kit menu. All 19 captured list regions matched the compiled pixels, including each turn and settled frame, startup, maximum bass and restart. The saved default survived restart. The C harness checked the SDK glyph mapping at every 8.8 encoder position. |
 
-### AutoDigiEQ 0.2.2 master output in the Digitone II emulator
+### Master output in the Digitone II emulator
 
-Each link opens the exact Neumann NDH 30 (oratory1990) tuning tested. We recorded the master with the headset selected, Flat selected, MIX bypassed and the correction restored. We applied the compiled preamp and filters in float64 to the bypass signal to predict the corrected waveform. Each comparison used at least 28,224 stereo frames after aligning the note start. The table shows the larger relative RMS error across both channels and both corrected recordings.
+Using the same seven-headphone module as the physical test, the emulator recorded the master with the first and last headphones, live bass at zero and +6 dB, Flat, zero amount, full bypass and the effect restored. The comparison applied the compiled preamp and filters and an independent implementation of the bass shelf to the bypass recording in float64. Each comparison covered at least 28,224 aligned stereo frames. The table shows the larger relative RMS waveform error across the two channels.
 
-| Tuning | Automatic preamp | Relative waveform error |
-| --- | ---: | ---: |
-| [Published correction](https://cartasiane.github.io/AutoDigiEQ/#ndh30-oratory) | −7.1 dB | 0.02614% |
-| [Bass +3 dB, mids −1 dB, treble +2 dB, correction 85%](https://cartasiane.github.io/AutoDigiEQ/#ndh30-oratory~3,-1,2,85) | −7.6 dB | 0.03373% |
-| [Optimum HiFi, bass +0.5 dB](https://cartasiane.github.io/AutoDigiEQ/#ndh30-oratory@optimum-hifi~0.5,0,0,100) | −5.4 dB | 0.02050% |
+| State | Relative RMS error |
+| --- | ---: |
+| NDH 30 · published correction | 0.02617% |
+| NDH 30 · +6 dB live bass | 0.03658% |
+| MDR-7506 · +6 dB live bass | 0.01533% |
+| MDR-7506 · no live boost | 0.00891% |
+| MDR-7506 · after bypass | 0.00953% |
+| Flat with C at maximum vs bypass | 0.000012% |
+| Zero amount vs bypass | 0% |
 
-Flat differed from MIX bypass by less than 0.00002% RMS on this quiet signal. These checks measure the digital signal path in software. They cannot establish how a physical headphone output sounds or how it behaves at high levels.
+A second emulator run used [Optimum HiFi with +0.5 dB bass in the picker](https://cartasiane.github.io/AutoDigiEQ/#ndh30-oratory@optimum-hifi~0.5,0,0,100), a −5.4 dB preamp and six other headphones. The relative RMS error on the first preset was 0.02041% at zero live boost and 0.03249% at +6 dB. Both runs passed the bypass, Flat, last-preset and restoration checks.
+
+The FX page uses the module ID `tak/autodigieq`, the new effect ID `autodigieq_set` and settings key `preset-set`. Fresh browser installs use `modules/fx/autodigieq.dkm`. Changing the order, size or identity of the set invalidates the stored new-kit preference. Saved kits use their own control values. Check them before listening.
 
 ### What a target means
 
@@ -94,20 +96,21 @@ checks/import.sh "$out/17" "$@"
 ADQ_BUILD_OUT="$out/20" checks/workbench.sh "$@"
 node tools/engines.cjs check "$out"
 node checks/compare-browser.cjs "$out/web" "$out"
-checks/audio.sh "$out/web/chromium-ndh30-oratory.dkmod" "$out/web/chromium-tuned.dkmod" "$out/web/chromium-target.dkmod"
+checks/audio.sh "$out/web/chromium-ndh30-oratory.dkmod" "$out/web/chromium-set.dkmod" \
+  "$out/web/chromium-full.dkmod" "$out/web/chromium-reference-set.dkmod"
 ```
 
-`prepare` creates two synthetic test inputs. The compiler comparison checks the menu with address and undefined behavior sanitizers. To intentionally rebuild [engines.js](docs/engines.js), use `node tools/engines.cjs generate "$out"` after compiling both synthetic inputs. The generator verifies that both originals can be reconstructed by filling only the coefficient table, glyph pixels, menu name and file checksum. The distributed templates have those fields cleared. Any other binary differences fail the build.
+`prepare` creates two synthetic test inputs. The compiler comparison checks the menu with address and undefined behavior sanitizers. To intentionally rebuild [engines.js](docs/engines.js), use `node tools/engines.cjs generate "$out"` after compiling both synthetic inputs. The generator verifies that both originals can be reconstructed by filling only the coefficient and shelf gain tables, preset metadata and glyph pixels, and file checksum. The distributed templates have those fields cleared. Any other binary differences fail the build.
 
 To reproduce the browser MIDI bundle and source map, make esbuild 0.28.2 available to Node and run `node tools/vendor.cjs /path/to/clean/digikit` from this repository. Use a clean [checkout of the pinned session and Web MIDI sources](https://github.com/ElekLabs/digikit/tree/9c33cc93492d88b2f04f631b97a154506078e78a). The build checks the revision and upstream notice. See [NOTICE](NOTICE) and [NOTICE.digikit](NOTICE.digikit).
 
 ### Emulator
 
-Configure the Digitone II 1.12 daemon in the SDK with your own firmware. Set `ADQ_SERVICES` to a directory containing compatible `dn2-1.12.dkport` and `fx.dks`. Each run uses a temporary card.
+Configure the Digitone II 1.12 daemon in the SDK with your own firmware. Set `ADQ_SERVICES` to a directory containing compatible `dn2-1.12.dkport` and `fx.dks`. Each run uses a temporary card. For a replacement test, set `ADQ_PREVIOUS` to an older AutoDigiEQ .dkm compiled for the same instrument and runtime. The transfer test starts it on the card, checks the backup and verifies the new running version.
 
 ```sh
 export ADQ_SERVICES=/absolute/path/to/services
-export ADQ_DKM="$out/17/chromium-ndh30-oratory-dn2.dkm"
+export ADQ_DKM="$out/17/chromium-reference-set-dn2.dkm"
 ADQ_CHECK=panel ADQ_ARTIFACTS="$out/panel" checks/panel.sh
 ADQ_CHECK=master ADQ_ARTIFACTS="$out/master" checks/panel.sh
 ADQ_DKM="$out/17/probe0-dn2.dkm" ADQ_PROFILE="$out/probe0.json" \
@@ -116,9 +119,10 @@ ADQ_DKM="$out/17/probe0-dn2.dkm" ADQ_PROFILE="$out/probe0.json" \
 
 ## Before a stable release
 
-- [ ] Test USB installation, activation, reboot and rollback with this release on physical Digitone II and Digitakt II units, including the 0.20 runtime.
-- [ ] Check physical panel behavior with new and saved kits, including a change of headset.
-- [ ] Exercise alternate targets, independent stereo signals, analog outputs, bypass transitions, high levels and limiter behavior under controlled monitoring conditions.
-- [ ] Run longer sessions with other master effects and check for clicks, dropouts, clipping and faults.
+- [ ] Verify installation, activation, saved kits, reboot and rollback on physical Digitakt II and on stock 0.20 hardware.
+- [ ] Exercise the full preset list, alternate targets and bass control on physical panels, including reordering and replacing a set.
+- [ ] Check independent stereo material, analog outputs, high levels, limiting and bypass transitions under controlled monitoring.
+- [ ] Run longer sessions alongside other effects and check for clicks, dropouts, clipping and faults.
+- [ ] Check keyboard and screen-reader flows manually with several sets and common MIDI permission prompts.
 
-[Send a report](https://github.com/Cartasiane/AutoDigiEQ/issues/new/choose) with your device, OS, Digikit version and picker link. Keep firmware and personal files private.
+[Send a report](https://github.com/Cartasiane/AutoDigiEQ/issues/new/choose) with device, OS, Digikit version and a picker link. Keep firmware, personalized packages and private files out of the report.

@@ -70,12 +70,13 @@ const Tune = ((eq) => {
     for (let i = 1; i <= 3072; i++) {
       const right = mid * step,
         high = value(right);
-      if (center > low && center >= high && center > best - 0.5) {
+      if (center > low && center >= high) {
         let a = left,
           b = right;
-        for (let j = 0; j < 12; j++) {
+        for (let j = 0; j < 20; j++) {
           const m = (b - a) / 3;
-          if (value(a + m) > value(b - m)) a += m;
+          // Keep the two thirds containing the larger sample.
+          if (value(a + m) < value(b - m)) a += m;
           else b -= m;
         }
         best = Math.max(best, value((a + b) / 2));
@@ -110,6 +111,25 @@ const Tune = ((eq) => {
     );
     return { ...source, bands, filters, tuning, preamp, boost };
   }
-  return { defaults, controls, apply, db, peak, fragment, decode, key };
+  // The live shelf has one fixed pole. Ramp the direct and low-pass gains
+  // together in the DSP so changing bass never resets the filter history.
+  const tangent = Math.tan((Math.PI * 105) / eq.rate);
+  const pole = Math.fround(tangent / (1 + tangent));
+  const steps = 12;
+  function liveBass(profile, step) {
+    eq.check(Number.isInteger(step) && step >= 0 && step <= steps, 'Invalid bass boost');
+    if (!step || profile === eq.flat) return { preamp: profile.preamp, direct: 1, low: 0 };
+    const extra = 10 ** (step / 40) - 1;
+    const a = 2 * pole - 1;
+    const shelf = [1 + extra * pole, a + extra * pole, 0, a, 0];
+    // Recheck the combined response for this particular headphone. The strongest
+    // peak may be far above the bass shelf, so a uniform 6 dB cut can be excessive.
+    const max = peak([...profile.bands, shelf]);
+    const preamp = Math.min(profile.preamp, -Math.ceil((max + 1) * 10) / 10);
+    eq.check(Number.isFinite(preamp), 'Invalid bass headroom');
+    const direct = Math.fround(10 ** ((preamp - profile.preamp) / 20));
+    return { preamp, direct, low: Math.fround(direct * extra) };
+  }
+  return { defaults, controls, apply, db, peak, fragment, decode, key, pole, steps, liveBass };
 })(typeof module === 'undefined' ? EQ : require('./eq.js'));
 if (typeof module !== 'undefined') module.exports = Tune;

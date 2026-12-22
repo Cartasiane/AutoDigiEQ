@@ -1,14 +1,27 @@
-# AutoDigiEQ for Digikit
+# AutoDigiEQ 0.3.0 for Digikit
 
-This package is built for the headset in bank.json. It contains your correction and a Flat comparison. Experimental for Digitone II 1.12 and Digitakt II 1.17 running Digikit with its FX service. No firmware included.
+This personalized package contains the headphones listed in `bank.json` and a Flat reference. It runs on the master output of Digitone II 1.12 and Digitakt II 1.17 with Digikit and its FX service. Experimental. No firmware included.
 
-1. Pick your headphones at https://cartasiane.github.io/AutoDigiEQ/ and select Install via USB. You can also import the intact .dkmod in desktop Workbench under Transfer → Modules, then install tak/autodigieq under Effects.
-2. Lower the volume. Open FUNC + FX and move down to ADQ. Turn A (PROF) right for your headset or left for Flat. Start with PRE 0, AMT 127, LIM 127 and MIX 127. The correction includes its preamp.
-3. To change the default for new kits, highlight AUTODIGIEQ under Settings → Digikit → Modules, press RIGHT and open Settings. Select the name with the arrows and YES. The starred option applies after restart.
+## Install
 
-AutoDigiEQ affects the master output including speakers. Turn MIX to 0 for full bypass. Flat skips the EQ filters but leaves trim and limiter active. PRE is extra trim in tenths of a dB. AMT blends dry and corrected signals before the limiter. LIM turns soft limiting on at 64 and above.
+1. Save your work, lower the volume and disable any other headphone correction. Keep a backup of your previous module.
+2. Import the intact `.dkmod` in desktop Workbench under **Transfer → Modules → Import .dkm / .dkmod**. Choose **tak/autodigieq** under **Effects**, then install and load it. Alternatively, open the [picker](https://cartasiane.github.io/AutoDigiEQ/) in desktop Chrome or Edge to install your selection over USB.
+3. Open **FUNC + FX → ADQ**. To load the module at startup, select its filename under **Settings → Digikit → Modules** and apply the selection.
 
-The module ID is tak/autodigieq. Keep one copy. Disable any earlier headphone correction to avoid applying EQ twice. Replacing the module changes how saved kits sound. Check PROF after changing headsets, especially when updating from a multi-preset version. Keep your previous file for rollback.
+## Play
 
-Source and builder at https://github.com/Cartasiane/AutoDigiEQ
-Independent module by tak for digikit by Em D - https://github.com/ElekLabs/digikit
+| Control | What it does |
+| --- | --- |
+| E | Scroll the named presets. Follow the arrow. The first headphone is the initial choice. |
+| C · BASS | Add 0 to +6 dB in 0.5 dB steps. The preamp compensates for the combined EQ and bass shelf. |
+| D · AMT | Blend in the correction. Start at 127. |
+| G · PRE | Adjust trim in tenths of a dB. Start at 0. Positive trim uses headroom. |
+| LEVEL · MIX | Use 127 for the full effect or 0 for complete bypass. |
+
+Flat skips the filters and bass boost. Trim and the soft limiter remain active. The limiter is always on inside the effect, including at zero AMT. The master also feeds speakers and recordings.
+
+For longer names, highlight **AUTODIGIEQ** under **Settings → Digikit → Modules** and press **Right → Settings**. Select a name with the arrows and **Yes**. The star marks the default for new kits after a restart.
+
+Keep one copy of `tak/autodigieq`. Version 0.3.0 changes the encoder assignments. Check the arrow, bass, trim, amount and mix on saved kits after an update or a change of preset order or set size.
+
+[Source and builder](https://github.com/Cartasiane/AutoDigiEQ) · Independent module by tak for [digikit by Em D](https://github.com/ElekLabs/digikit).

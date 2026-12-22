@@ -11,17 +11,188 @@ let extras = [],
 let selected,
   generation = 0;
 let adjusted, baseCurve;
+let bank = [];
+let displayNames = new Map();
+const itemFor = (id) => presets.find((p) => p.id === id) || extras.find((p) => p.id === id);
+const position = (p = selected) => bank.findIndex((x) => x.id === p?.id);
 function fromURL() {
   try {
-    return Tune.decode(location.hash);
+    return SetLink.decode(location.hash).current;
   } catch {
     return { id: '', values: Tune.defaults };
   }
 }
-const selectedFromHash = () => {
-  const { id } = fromURL();
-  return presets.find((p) => p.id === id) || extras.find((p) => p.id === id);
+const selectedFromHash = () => itemFor(fromURL().id);
+function writeURL(item, push = false) {
+  const next =
+    '#' +
+    SetLink.encode(
+      bank.map((p) => (p.id === item.id ? item : p)),
+      item,
+    );
+  if (location.hash !== next) history[push ? 'pushState' : 'replaceState'](null, '', next);
+}
+function packageForSelection() {
+  if (!adjusted || $('selection').hidden) return;
+  if (!bank.length) return [adjusted];
+  if (position() >= 0) return bank.slice();
+}
+function updateSet() {
+  const i = position();
+  const pinned = i >= 0;
+  const fullSet = bank.length === Panel.capacity;
+  const preview = bank.length && !pinned;
+  const ready = Boolean(adjusted);
+  const rows = bank.length ? Panel.list(bank).slice(1) : [];
+  displayNames = new Map(rows.map(({ p, text }) => [p.id, text]));
+  if (adjusted && !pinned) displayNames.set(adjusted.id, Panel.label(adjusted));
+  $('setBar').hidden = !bank.length;
+  $('setCount').textContent = bank.length + ' / ' + Panel.capacity;
+  const items = rows.map(({ p, text }, index) => {
+    const li = document.createElement('li');
+    const choose = document.createElement('button');
+    choose.type = 'button';
+    choose.textContent = text;
+    choose.title = EQ.title(p);
+    choose.setAttribute('aria-label', 'Edit ' + text + ', ' + EQ.title(p) + (index ? '' : ', first preset'));
+    choose.setAttribute('aria-pressed', String(index === i));
+    choose.onclick = () => {
+      select(itemFor(p.id));
+      showDetail(true);
+    };
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.setAttribute('aria-label', 'Remove ' + text + ' from set');
+    remove.textContent = '×';
+    remove.onclick = () => {
+      bank.splice(index, 1);
+      clearStatus();
+      if (!bank.length) {
+        // Removing the last item must never turn an unrelated preview into
+        // an install, or leave a removed preset ready for USB transfer.
+        history.replaceState(null, '', location.pathname + location.search);
+        route();
+        $('search').focus();
+        return;
+      }
+      if (i === index) {
+        select(itemFor(bank[Math.min(index, bank.length - 1)].id));
+      } else {
+        if (adjusted) writeURL(adjusted);
+        updateSet();
+      }
+      $('setList').children[Math.min(index, bank.length - 1)]?.firstChild.focus();
+    };
+    li.append(choose, remove);
+    return li;
+  });
+  const previous = Array.from($('setList').querySelectorAll('button')).indexOf(document.activeElement);
+  $('setList').replaceChildren(...items);
+  if (previous >= 0) $('setList').querySelectorAll('button')[previous]?.focus({ preventScroll: true });
+  for (const row of $('list').children) {
+    const id = row.querySelector('input').value;
+    const badge = row.querySelector('.badge');
+    row.classList.toggle(
+      'kept',
+      bank.some((p) => p.id === id),
+    );
+    const text = displayNames.get(id) || badge.dataset.model;
+    if (badge.textContent !== text) badge.textContent = text;
+  }
+  $('addSet').disabled = !ready || (fullSet && !pinned);
+  $('addSet').textContent = pinned
+    ? i > 0
+      ? 'Make first'
+      : fullSet
+        ? 'Set full'
+        : 'Find another'
+    : fullSet
+      ? 'Set full'
+      : '+ Add to set';
+  if (i === 0 && fullSet) $('addSet').disabled = true;
+  $('editName').disabled = !ready;
+  if (selected) $('screen').textContent = pinned ? rows[i].text : Panel.label(adjusted || selected);
+  $('included').textContent = !ready
+    ? ''
+    : preview
+      ? fullSet
+        ? 'Your set is full. Remove a pair or select one in your set.'
+        : 'Preview only. Add this pair or select one in your set to install.'
+      : bank.length
+        ? 'Install ' +
+          bank.length +
+          (bank.length === 1 ? ' pair' : ' pairs') +
+          ' + Flat · ' +
+          rows[0].text +
+          ' first'
+        : 'Install ' + Panel.label(adjusted) + ' + Flat';
+  $('included').classList.toggle('caution', Boolean(preview));
+  for (const id of ['install', 'download', 'share']) $(id).disabled = !ready || Boolean(preview);
+  const data = bank.length ? bank : ready ? [adjusted] : [];
+  ScreenGuide.show(data, pinned || !bank.length ? selected?.id : undefined);
+}
+$('addSet').onclick = () => {
+  if (!adjusted) return;
+  const i = position();
+  if (i === 0) {
+    showDetail(false);
+    $('search').value = '';
+    filter();
+    $('search').focus();
+    return;
+  }
+  if (i === -1 && bank.length < Panel.capacity) {
+    const next = [...bank, adjusted];
+    try {
+      Panel.list(next);
+    } catch (e) {
+      $('included').textContent = e.message;
+      return;
+    }
+    bank = next;
+  } else if (i > 0) {
+    bank.splice(i, 1);
+    bank.unshift(adjusted);
+  }
+  clearStatus();
+  writeURL(adjusted);
+  updateSet();
 };
+$('editName').onclick = () => {
+  if (!adjusted) return;
+  $('alias').value = $('screen').textContent;
+  $('nameError').textContent = '';
+  $('nameDialog').showModal();
+  $('alias').select();
+};
+function rename(alias) {
+  if (!adjusted) return;
+  const next = { ...adjusted, alias };
+  try {
+    const i = position();
+    if (i < 0) {
+      Panel.label(next);
+      if (alias && bank.some((p) => p.alias === alias)) throw Error('This name is already taken.');
+    } else {
+      const updated = bank.slice();
+      updated[i] = next;
+      Panel.list(updated);
+      bank = updated;
+    }
+    adjusted = next;
+    $('nameDialog').close();
+    clearStatus();
+    writeURL(adjusted);
+    updateSet();
+  } catch (e) {
+    $('nameError').textContent = e.message;
+  }
+}
+$('nameForm').onsubmit = (event) => {
+  event.preventDefault();
+  rename($('alias').value.trim().toUpperCase().replace(/ +/g, ' '));
+};
+$('defaultName').onclick = () => rename(undefined);
 const customized = () => adjusted && Tune.key(adjusted.tuning) !== Tune.key(Tune.defaults);
 function draw() {
   const svg = $('curve');
@@ -73,8 +244,18 @@ function draw() {
       'stroke-width': 1.5,
     });
   const path = 'M' + points(values).join(' L');
-  add('path', { d: path + ' L' + right + ',' + y(0) + ' H' + left + ' Z', fill: 'var(--accent)', opacity: 0.12 });
-  add('path', { d: path, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 2.5, 'stroke-linejoin': 'round' });
+  add('path', {
+    d: path + ' L' + right + ',' + y(0) + ' H' + left + ' Z',
+    fill: 'var(--accent)',
+    opacity: 0.12,
+  });
+  add('path', {
+    d: path,
+    fill: 'none',
+    stroke: 'var(--accent)',
+    'stroke-width': 2.5,
+    'stroke-linejoin': 'round',
+  });
 }
 
 function filter() {
@@ -88,7 +269,7 @@ function filter() {
   $('emptyHint').textContent = full
     ? 'Try the brand or a shorter model name.'
     : 'Try fewer words or search the full catalog.';
-  displaySelection(shown.includes(selected));
+  displaySelection(shown.includes(selected) || position() >= 0);
   return matches.length;
 }
 function displaySelection(visible) {
@@ -202,7 +383,8 @@ async function prepareTargets(p, token, link) {
     if (token !== generation) return;
     $('retryTargets').hidden = false;
     if (link.target) {
-      $('loading').textContent = 'The linked target could not load. Retry or choose the published correction.';
+      $('loading').textContent =
+        'The linked target could not load. Retry or choose the published correction.';
       $('target').replaceChildren(
         new Option('Choose target…', 'unavailable'),
         new Option('Published correction', ''),
@@ -227,25 +409,12 @@ async function changeTarget(id, values, updateURL = true) {
   targetInfo();
   const item = choices.find((x) => x.id === id);
   $('target').value = id;
-  if (updateURL) history.replaceState(null, '', '#' + Tune.fragment(p, values, id));
+  if (updateURL) writeURL({ ...p, alias: fromURL().alias, tuning: values, target: id ? { id } : undefined });
   try {
     if (id) {
-      if (!item) throw Error('This target is unavailable. Choose another curve.');
-      const [measurement, curve] = await Promise.all([
-        cached(Targets.measurementURL(p), Targets.csv).catch((e) => {
-          if (e.status === 404) return null;
-          throw e;
-        }),
-        item.curve || cached(item.url, Targets.csv),
-      ]);
+      const { measurement, target, result } = await fitTarget(p, item, choices);
       if (token !== generation) return;
-      reference = { ...item, curve };
-      const result = Targets.fit(
-        p,
-        measurement,
-        reference,
-        choices.find((x) => x.group === 'Recommended for this measurement'),
-      );
+      reference = target;
       basis = { ...p, ...result };
       const hint = item.mismatch
         ? 'Different rig or headphone type. Check the match. '
@@ -280,6 +449,7 @@ $('target').onchange = () => {
 $('retryTargets').onclick = () => select(selected, false);
 
 function filename() {
+  if (bank.length > 1) return 'AutoDigiEQ-' + template.version + '-' + bank.length + '-headphones.dkmod';
   return (
     'AutoDigiEQ-' +
     template.version +
@@ -291,7 +461,8 @@ function filename() {
   );
 }
 function enable(ready) {
-  for (const id of ['download', 'install', 'share', 'play']) $(id).disabled = !ready;
+  $('play').disabled = !ready;
+  updateSet();
   if (!ready) Listen.update(undefined);
 }
 function clearStatus() {
@@ -311,14 +482,16 @@ function tune(updateURL = true) {
     $(id).style.setProperty('--amount', (100 * (n - Number($(id).min))) / ($(id).max - $(id).min) + '%');
   }
   try {
-    adjusted = Tune.apply(basis, values);
+    const alias = adjusted?.alias || fromURL().alias;
+    adjusted = { ...Tune.apply(basis, values), alias };
+    if (position() >= 0) bank[position()] = adjusted;
     $('tuningIssue').hidden = true;
     $('gain').textContent = adjusted.preamp.toFixed(1) + ' dB';
     $('trimNote').textContent =
       adjusted.preamp === 0 ? 'Unity gain' : (-adjusted.preamp - adjusted.boost).toFixed(1) + ' dB headroom';
     $('reset').disabled = !customized() && !reference;
     enable(true);
-    if (updateURL) history.replaceState(null, '', '#' + Tune.fragment(adjusted, values));
+    if (updateURL) writeURL(adjusted);
     Listen.update(adjusted);
     showGraph();
   } catch (e) {
@@ -350,7 +523,7 @@ async function select(p, navigate = true) {
   targetOptions();
   $('targetField').hidden = $('retryTargets').hidden = $('target').disabled = true;
   targetInfo();
-  if (navigate && selectedFromHash() !== p) history.pushState(null, '', '#' + p.id);
+  if (navigate && selectedFromHash() !== p) writeURL(bank[position()] || p, true);
   const radio = $('radio-' + p.id);
   if (radio) {
     radio.checked = true;
@@ -366,7 +539,7 @@ async function select(p, navigate = true) {
   $('maker').textContent = p.brand || 'Headphones';
   $('model').textContent = p.name;
   $('variant').textContent = p.variant;
-  $('screen').textContent = p.label.join('\n');
+  $('screen').textContent = Panel.label(p);
   $('source').textContent = 'Measurement · ' + p.variant;
   $('source').href = EQ.resultURL(p);
   $('loading').hidden = false;
@@ -398,19 +571,22 @@ async function select(p, navigate = true) {
 }
 
 $('install').onclick = () => {
-  if (!adjusted || $('selection').hidden) return;
+  const profiles = packageForSelection();
+  if (!profiles) return;
   Listen.pause();
-  Installer.show(adjusted);
+  Installer.show(profiles);
 };
 $('download').onclick = async () => {
   const chosen = adjusted;
-  if (!chosen || $('selection').hidden) return;
+  const profiles = packageForSelection();
+  if (!profiles) return;
+  const request = SetLink.encode(bank, chosen);
   $('download').disabled = true;
   $('next').hidden = true;
   $('status').textContent = 'Building your headset correction…';
   try {
-    const file = await Pack.build(template, chosen);
-    if (adjusted !== chosen || $('selection').hidden) return;
+    const file = await Pack.build(template, profiles);
+    if (adjusted !== chosen || $('selection').hidden || request !== SetLink.encode(bank, chosen)) return;
     const link = document.createElement('a');
     link.download = filename();
     link.href = URL.createObjectURL(file);
@@ -424,7 +600,7 @@ $('download').onclick = async () => {
     if (adjusted === chosen)
       $('status').textContent = 'Could not build the file. Retry or choose a different measurement.';
   } finally {
-    if (adjusted === chosen) $('download').disabled = false;
+    if (adjusted === chosen) $('download').disabled = !packageForSelection();
   }
 };
 $('retry').onclick = () => select(selected);
@@ -495,7 +671,9 @@ function rowFor(p) {
   const badge = document.createElement('span');
   badge.className = 'badge';
   badge.setAttribute('aria-hidden', 'true');
-  badge.textContent = p.label.join(' ');
+  badge.dataset.model = Panel.label(p);
+  badge.textContent = displayNames.get(p.id) || badge.dataset.model;
+  row.classList.toggle('kept', position(p) >= 0);
   row.append(radio, name, badge);
   radio.addEventListener('click', () => {
     select(p);
@@ -529,77 +707,120 @@ $('clear').onclick = () => {
   $('search').focus();
 };
 $('change').onclick = () => showDetail(false);
+$('screenHelp').onclick = () => {
+  $('fxGuide').focus({ preventScroll: true });
+  $('fxGuide').scrollIntoView({ block: 'start' });
+};
 $('next').onclick = $('help').onclick = () => {
   const chosen =
     selected && !$('selection').hidden && (!mobile.matches || document.body.classList.contains('picked'));
   $('file').textContent = chosen ? filename() : 'the .dkmod file';
-  $('guideName').textContent = chosen ? selected.label.join(' ') : 'your preset name';
+  $('guideName').textContent = chosen ? $('screen').textContent : 'your preset name';
   $('manual').open = Boolean(chosen && !$('next').hidden);
   $('guideDialog').showModal();
 };
 $('share').onclick = async () => {
   const link = new URL(location.href);
-  link.hash = Tune.fragment(adjusted, adjusted.tuning);
+  const request = SetLink.encode(bank, adjusted);
+  const current = () => adjusted && !$('selection').hidden && request === SetLink.encode(bank, adjusted);
+  link.hash = request;
   if (link.protocol === 'file:') {
     $('status').textContent = 'Use the public picker to copy a link to this model.';
     return;
   }
   try {
     await navigator.clipboard.writeText(link.href);
-    $('status').textContent = 'Headset and tuning link copied.';
+    if (!current()) return;
+    $('status').textContent = bank.length ? 'Set and tuning link copied.' : 'Headset and tuning link copied.';
   } catch {
+    if (!current()) return;
     $('url').hidden = false;
     $('url').value = link.href;
     $('url').select();
     $('status').textContent = 'Copy this preset link.';
   }
 };
+async function fitTarget(p, item, options) {
+  if (!item) throw Error('This target is unavailable. Choose another curve.');
+  const [measurement, curve] = await Promise.all([
+    cached(Targets.measurementURL(p), Targets.csv).catch((e) => {
+      if (e.status === 404) return null;
+      throw e;
+    }),
+    item.curve || cached(item.url, Targets.csv),
+  ]);
+  const target = { ...item, curve };
+  const result = Targets.fit(
+    p,
+    measurement,
+    target,
+    options.find((x) => x.group === 'Recommended for this measurement'),
+  );
+  return { measurement, target, result };
+}
+async function restore(link) {
+  const p = itemFor(link.id);
+  if (!p) throw Error('Missing model');
+  await load(p);
+  let base = p;
+  if (link.target) {
+    const options = Targets.choices(await cached(Targets.url, Targets.parse), p);
+    const item = options.find((x) => x.id === link.target);
+    const fit = await fitTarget(p, item, options);
+    base = { ...p, ...fit.result };
+  }
+  return { ...Tune.apply(base, link.values), alias: link.alias };
+}
 async function route() {
   const hash = location.hash;
-  if (
-    selected &&
-    selectedFromHash() === selected &&
-    !$('selection').hidden &&
-    adjusted &&
-    adjusted.target?.id === fromURL().target &&
-    Tune.key(adjusted.tuning) === Tune.key(fromURL().values)
-  )
-    return;
-  ++generation;
+  const token = ++generation;
+  Listen.pause();
   $('search').value = '';
   limit = 15;
-  if (hash.startsWith('#extra-') && !full) {
-    selected = undefined;
+  selected = adjusted = undefined;
+  bank = [];
+  enable(false);
+  filter();
+  try {
+    const { current, bank: entries } = SetLink.decode(hash);
+    if ([...entries, current].some((p) => p.id.startsWith('extra-')) && !full) {
+      $('prompt').textContent = 'Looking up your linked preset…';
+      showDetail(false);
+      await expand();
+      if (location.hash !== hash || generation !== token) return;
+    }
+    const p = itemFor(current.id);
+    if (!p && hash) throw Error('Missing preset');
+    if (entries.length) {
+      $('prompt').textContent = 'Opening your headphone set…';
+      const profiles = await Promise.all(entries.map(restore));
+      if (location.hash !== hash || generation !== token) return;
+      // Never quietly install a partial set when a linked source fails.
+      Panel.list(profiles);
+      bank = profiles;
+    }
+    if (p && !presets.includes(p)) {
+      $('search').value = [p.brand, p.name].join(' ');
+      const index = EQ.search([...presets, ...extras], $('search').value).indexOf(p);
+      if (index < 0) $('search').value = p.name.split('(')[0];
+      limit = Math.max(limit, 1 + EQ.search([...presets, ...extras], $('search').value).indexOf(p));
+    }
+    selected = p;
     filter();
-    $('prompt').textContent = 'Looking up your linked preset…';
-    showDetail(false);
-    await expand();
-    if (location.hash !== hash) return;
-  }
-  const p = selectedFromHash();
-  if (!p && hash) {
-    selected = undefined;
+    if (selected) select(selected, false);
+    showDetail(Boolean(p));
+  } catch {
+    if (generation !== token || hash !== location.hash) return;
+    selected = adjusted = undefined;
+    bank = [];
+    enable(false);
     filter();
-    $('prompt').textContent =
-      'This preset link could not be opened. Search for your model or try loading the catalog again.';
+    $('prompt').textContent = hash.startsWith('#set/')
+      ? 'This set could not be opened in full. Retry the link or choose headphones.'
+      : 'This preset link could not be opened. Search for your model or try loading the catalog again.';
     $('catalogStatus').textContent = 'Preset unavailable. Try searching again.';
     showDetail(false);
-    return;
   }
-  if (p && !presets.includes(p)) {
-    $('search').value = [p.brand, p.name].join(' ');
-    const index = EQ.search([...presets, ...extras], $('search').value).indexOf(p);
-    if (index < 0) $('search').value = p.name.split('(')[0];
-    limit = Math.max(limit, 1 + EQ.search([...presets, ...extras], $('search').value).indexOf(p));
-  }
-  selected = p;
-  filter();
-  if (selected) select(selected, false);
-  else {
-    adjusted = undefined;
-    enable(false);
-  }
-  showDetail(Boolean(p));
 }
 window.addEventListener('hashchange', route);
 $('version').textContent = 'AutoDigiEQ ' + template.version + ' · Experimental';
@@ -614,6 +835,7 @@ const themes = [...document.querySelectorAll('[data-color]')];
 function theme(color) {
   if (!themes.some((b) => b.dataset.color === color)) color = 'pink';
   document.documentElement.dataset.phosphor = color;
+  ScreenGuide.render();
   for (const b of themes) b.setAttribute('aria-pressed', String(b.dataset.color === color));
 }
 for (const b of themes)
